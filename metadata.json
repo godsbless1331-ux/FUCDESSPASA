@@ -1,0 +1,6 @@
+{
+  "name": "Fundación FUCDECPASA · Perelló Contigo",
+  "description": "Portal oficial comunitario, espacio publicitario, blog de noticias y panel de control CMS con contador de visitas en tiempo real para Fundación FUCDECPASA y Ramón Peña Perelló.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#070A1C">
+  <title>Fundación FUCDECPASA · Perelló Contigo</title>
+  <meta name="description" content="Fundación FUCDECPASA y Ramón Peña Perelló: obra social, deporte, jornadas comunitarias y panel de control en tiempo real.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;0,900;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Supabase JS SDK CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Canvas Confetti CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #050716;
+      --paper: #070a1c;
+      --card: #0d1330;
+      --card2: #141d45;
+      --line: #222c5e;
+      --orange: #ff6b00;
+      --rose: #ff2e63;
+      --cyan: #00d1ff;
+      --fire: linear-gradient(135deg, #ff8a00, #ff2e63 55%, #7c3aed);
+      --fire-text: linear-gradient(135deg, #ffb800, #ff6b00 50%, #ff2e63);
+      --glow: rgba(255, 107, 0, 0.45);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: #f1f5f9;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      line-height: 1.6;
+      font-size: 16px;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, h4, .font-heading {
+      font-family: 'Barlow Condensed', Impact, sans-serif;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      line-height: 0.95;
+    }
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; display: block; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 0 clamp(16px, 3vw, 32px); }
+    .text-fire {
+      background: var(--fire-text);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .text-cyan {
+      background: linear-gradient(135deg, #00d1ff, #38bdf8);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 26px;
+      border-radius: var(--radius);
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: 1.1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      border: 0;
+      transition: all 0.25s;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-fire { background: var(--fire); color: #fff; box-shadow: 0 8px 25px var(--glow); }
+    .btn-wa { background: linear-gradient(135deg, #25d366, #128c7e); color: #fff; box-shadow: 0 8px 25px rgba(37, 211, 102, 0.35); }
+    .btn-sec { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2); color: #fff; }
+    .btn-admin { background: linear-gradient(135deg, #2563eb, #7c3aed); color: #fff; box-shadow: 0 8px 25px rgba(37, 99, 235, 0.35); }
+    .btn-sm { padding: 9px 18px; font-size: 0.95rem; }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: rgba(5, 7, 22, 0.92);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--line);
+    }
+    header .wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 72px;
+      gap: 16px;
+    }
+    .brand { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-size: 1.9rem; text-transform: uppercase; white-space: nowrap; }
+    nav.desktop-nav { display: flex; gap: 4px; }
+    nav.desktop-nav a {
+      padding: 8px 12px;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700;
+      font-size: 1rem;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      border-radius: 8px;
+    }
+    nav.desktop-nav a:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+
+    .ticker { background: var(--fire); overflow: hidden; white-space: nowrap; border-bottom: 1px solid rgba(255, 255, 255, 0.2); display: flex; }
+    .ticker .badge { background: #050716; color: #fbbf24; font-family: 'Barlow Condensed', sans-serif; font-weight: 900; padding: 8px 16px; font-size: 0.85rem; }
+    .ticker .track { display: inline-flex; animation: tick 40s linear infinite; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1rem; padding: 8px 0; }
+    .ticker span { padding: 0 28px; }
+    .ticker span::after { content: "✦"; margin-left: 28px; opacity: 0.6; }
+    @keyframes tick { to { transform: translateX(-50%); } }
+
+    .time-banner {
+      background: linear-gradient(135deg, #090e33, #151b54);
+      border-bottom: 2px solid var(--orange);
+      padding: 30px 0;
+      text-align: center;
+    }
+    .time-banner small { display: block; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.1rem; letter-spacing: 0.2em; color: var(--cyan); }
+    .time-banner b { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-size: clamp(2.5rem, 7vw, 4.8rem); background: var(--fire-text); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .time-banner em { display: block; font-style: normal; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: clamp(1.2rem, 3.5vw, 2.2rem); color: #fff; }
+
+    .hero { padding: 70px 0 90px; border-bottom: 1px solid var(--line); }
+    .hero-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 40px; align-items: center; }
+    .kicker { display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2); font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 0.95rem; }
+    .hero h1 { font-size: clamp(3.2rem, 7vw, 6.5rem); margin-bottom: 16px; }
+    .hero p.lead { font-size: 1.25rem; color: #cbd5e1; max-width: 42ch; margin-bottom: 16px; }
+    .hero p.punch { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-size: 1.4rem; color: var(--cyan); margin-bottom: 24px; }
+    .hero-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+    .hero-pills span { background: rgba(255, 107, 0, 0.15); border: 1px solid var(--orange); padding: 6px 16px; border-radius: 99px; font-size: 0.9rem; font-weight: 700; }
+    
+    .portrait-card { position: relative; border-radius: 20px; overflow: hidden; border: 2px solid rgba(255, 255, 255, 0.2); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6); background: #0d1330; }
+    .portrait-card img { width: 100%; aspect-ratio: 1; object-fit: cover; object-position: top; }
+    .portrait-tag { position: absolute; bottom: 16px; left: 16px; right: 16px; background: rgba(5, 7, 22, 0.92); border: 1px solid var(--orange); padding: 12px 18px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .portrait-tag a { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-size: 1.6rem; color: var(--orange); }
+
+    section { padding: 80px 0; }
+    .sh { margin-bottom: 40px; max-width: 800px; }
+    .sh h2 { font-size: clamp(2.4rem, 5vw, 4.2rem); margin-bottom: 12px; }
+    .sh p { font-size: 1.15rem; color: #94a3b8; }
+    .sh .subpunch { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.25rem; color: var(--cyan); margin-top: 10px; display: block; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; position: relative; overflow: hidden; transition: 0.3s; }
+    .card:hover { transform: translateY(-5px); border-color: var(--orange); }
+    .card h3 { font-size: 1.8rem; margin-bottom: 10px; }
+    .card p { color: #94a3b8; font-size: 0.98rem; }
+
+    .mani-card::before { content: attr(data-num); position: absolute; right: 12px; top: -6px; font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-size: 5rem; color: rgba(255, 255, 255, 0.04); }
+
+    .gallery-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 30px; }
+    .gallery-filters button { background: var(--card); border: 1px solid var(--line); color: #fff; padding: 8px 20px; border-radius: 99px; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1rem; cursor: pointer; }
+    .gallery-filters button.active, .gallery-filters button:hover { background: var(--fire); border-color: transparent; }
+    .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+    .photo-item { position: relative; aspect-ratio: 4/3; border-radius: var(--radius); overflow: hidden; cursor: pointer; border: 1px solid var(--line); }
+    .photo-item img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s; }
+    .photo-item:hover img { transform: scale(1.08); }
+    .photo-item .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 14px 12px; background: linear-gradient(transparent, rgba(5, 7, 22, 0.95)); font-size: 0.95rem; font-weight: 700; }
+
+    .video-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; cursor: pointer; }
+    .video-thumb { position: relative; aspect-ratio: 16/9; background: #000; }
+    .video-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .video-play-btn { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+    .video-play-btn div { width: 52px; height: 52px; border-radius: 50%; background: var(--fire); display: flex; align-items: center; justify-content: center; color: #fff; }
+    .video-info { padding: 18px; }
+    .video-info h3 { font-size: 1.4rem; margin-bottom: 6px; }
+
+    .contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; }
+    form.contact-box { background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--orange); border-radius: var(--radius); padding: 32px; display: grid; gap: 16px; }
+    form input, form select, form textarea { width: 100%; padding: 12px 16px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); color: #fff; font-family: inherit; font-size: 0.95rem; }
+
+    dialog.lightbox-modal { border: 0; padding: 0; background: rgba(3, 4, 15, 0.96); width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; color: #fff; }
+    .lb-content { display: flex; flex-direction: column; height: 100%; padding: 30px 20px; align-items: center; justify-content: space-between; position: relative; }
+    .lb-content img { max-height: 80vh; max-width: 90vw; object-fit: contain; border-radius: 12px; }
+    .lb-close { position: absolute; top: 20px; right: 20px; background: var(--fire); border: 0; color: #fff; width: 44px; height: 44px; border-radius: 50%; font-size: 1.3rem; cursor: pointer; }
+
+    .admin-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 100%; max-width: 850px; background: #080b21; border-left: 1px solid var(--line); z-index: 2000; box-shadow: -15px 0 50px rgba(0, 0, 0, 0.8); display: flex; flex-direction: column; transform: translateX(100%); transition: transform 0.35s ease; }
+    .admin-drawer.open { transform: translateX(0); }
+    .admin-header { padding: 18px 24px; background: #060818; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+    .admin-tabs { display: flex; background: #0a0e2a; border-bottom: 1px solid var(--line); overflow-x: auto; }
+    .admin-tabs button { padding: 12px 18px; background: transparent; border: 0; color: #94a3b8; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1rem; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+    .admin-tabs button.active { color: #fff; background: var(--card); border-bottom: 3px solid var(--orange); }
+    .admin-body { flex: 1; overflow-y: auto; padding: 24px; }
+    .admin-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(4px); z-index: 1999; display: none; }
+    .admin-overlay.open { display: block; }
+
+    .fab-bar { position: fixed; right: 20px; bottom: 20px; z-index: 1500; display: flex; flex-direction: column; gap: 12px; }
+    .fab-btn { width: 58px; height: 58px; border-radius: 50%; border: 0; display: flex; align-items: center; justify-content: center; color: #fff; cursor: pointer; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); font-size: 1.4rem; }
+    .fab-wa { background: #25d366; }
+    .fab-admin { background: linear-gradient(135deg, #2563eb, #7c3aed); }
+
+    .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .metric-card { background: #0e1436; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+    .metric-card .val { font-family: 'Barlow Condensed', sans-serif; font-size: 2.2rem; font-weight: 900; line-height: 1; }
+
+    @media (max-width: 900px) {
+      .hero-grid, .contact-grid { grid-template-columns: 1fr; }
+      nav.desktop-nav { display: none; }
+      .admin-drawer { max-width: 100vw; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <div class="wrap">
+      <a class="brand" href="#inicio">
+        <span id="txt-brand-title">FUCDECPASA</span> <b class="text-fire" id="txt-brand-sub">Perelló Contigo</b>
+      </a>
+
+      <nav class="desktop-nav" aria-label="Navegación">
+        <a href="#obras">Obras</a>
+        <a href="#manifiesto">Manifiesto</a>
+        <a href="#ejes">Frentes</a>
+        <a href="#accion">Galería</a>
+        <a href="#medios">Videos</a>
+        <a href="#contacto">Contacto</a>
+      </nav>
+
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div onclick="openAdminTab('tab-analytics')" style="cursor:pointer; display:flex; align-items:center; gap:6px; background:#0e1436; border:1px solid #10b981; padding:6px 12px; border-radius:99px; font-size:0.85rem; color:#10b981; font-weight:700;">
+          <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
+          <span id="live-users-header">14</span> en vivo
+        </div>
+        <button class="btn btn-admin btn-sm" onclick="toggleAdmin(true)" type="button">🔒 Acceso Admin</button>
+        <a class="btn btn-wa btn-sm" href="https://wa.me/18297457285" target="_blank" rel="noopener">WhatsApp</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- TICKER -->
+  <div class="ticker">
+    <div class="badge">EN DIRECTO</div>
+    <div class="track" id="ticker-track">
+      <span>Fundación FUCDECPASA</span>
+      <span>Ramón Peña Perelló Contigo</span>
+      <span>Obra Social Comunitaria Real</span>
+      <span>Deporte y Juventud Barrial</span>
+      <span>Jornadas en La Puya · La Agustina · Hoyo del Chulín</span>
+      <span>Transparencia &amp; Compromiso Humano</span>
+    </div>
+  </div>
+
+  <main id="inicio">
+    <div class="time-banner">
+      <div class="wrap">
+        <small id="txt-banner-small">Fundación FUCDECPASA · Santo Domingo</small>
+        <b id="txt-banner-title">Perelló Contigo</b>
+        <em id="txt-banner-slogan">Obras que se ven, soluciones que se sienten en el barrio</em>
+      </div>
+    </div>
+
+    <!-- HERO -->
+    <div class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <span class="kicker">
+            <span style="width:8px;height:8px;border-radius:50%;background:#ef4444;display:inline-block;"></span>
+            <span id="txt-hero-kicker">Fundación FUCDECPASA · Presencia Barrial Permanente</span>
+          </span>
+          <h1>
+            <span id="txt-hero-title1">La Fundación que</span>
+            <span class="text-fire" id="txt-hero-title2">camina contigo</span>
+          </h1>
+          <p class="lead" id="txt-hero-lead">
+            La Fundación FUCDECPASA y Ramón Peña Perelló llevan acción social directa a los callejones y canchas: torneos de béisbol y básquetbol, operativos médicos, apoyo directo a madres solteras y jornadas comunitarias de corazón.
+          </p>
+          <p class="punch" id="txt-hero-punch">FUCDECPASA hace. Perelló Contigo cumple en el terreno.</p>
+          
+          <div class="hero-pills">
+            <span>Obra Social FUCDECPASA</span>
+            <span>Deporte &amp; Pequeñas Ligas</span>
+            <span>Jornadas Comunitarias</span>
+            <span>Santo Domingo D.N.</span>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:12px;">
+            <a class="btn btn-fire" href="#obras">Ver las Obras</a>
+            <a class="btn btn-wa" href="https://wa.me/18297457285?text=Hola%20FUCDECPASA%2C%20quiero%20m%C3%A1s%20informaci%C3%B3n" target="_blank" rel="noopener">Escribir por WhatsApp</a>
+            <a class="btn btn-sec" href="tel:+18297457285">Llamar Ahora</a>
+            <button class="btn btn-sec" onclick="compartirPagina()" type="button">Compartir</button>
+          </div>
+        </div>
+
+        <div class="portrait-card">
+          <img id="img-portrait" src="https://lh3.googleusercontent.com/d/1fvwaEjtRN6EIO1E_joUarQmNjxwS-Czr" alt="Ramón Peña Perelló">
+          <div class="portrait-tag">
+            <div>
+              <span style="font-size:0.75rem; text-transform:uppercase; color:#94a3b8; font-weight:bold; display:block;">Línea Directa Oficial</span>
+              <a href="tel:+18297457285" id="txt-phone-display">829-745-7285</a>
+            </div>
+            <a class="btn btn-fire btn-sm" href="tel:+18297457285">Llamar</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OBRAS -->
+    <section id="obras">
+      <div class="wrap">
+        <div class="sh">
+          <h2>Lo que hace la <span class="text-fire">Fundación FUCDECPASA</span></h2>
+          <p>Obra social que se entrega con las manos y el corazón. Frentes activos de trabajo diario en las comunidades de la capital.</p>
+          <span class="subpunch">FUCDECPASA: Manos unidas por el progreso de nuestra gente.</span>
+        </div>
+
+        <div class="grid-3">
+          <div class="card"><h3>⚾ Deporte y juventud</h3><p>Reconocimientos en el play, entrega de copas y camisetas, y apoyo continuo a los equipos del barrio.</p></div>
+          <div class="card"><h3>🤝 Jornadas con vecinos</h3><p>Encuentros en juntas de vecinos y sectores como La Puya de Arroyo Hondo, La Agustina y el Hoyo del Chulín.</p></div>
+          <div class="card"><h3>👩‍👧 Madres y familias</h3><p>Actividades tradicionales en el Club Payero con canastillas, raciones de alimentos y útiles escolares.</p></div>
+          <div class="card"><h3>🍎 Alimentación y salud</h3><p>Operativos de salud barrial, jornadas de fumigación y participación en el Día Mundial de la Alimentación.</p></div>
+          <div class="card"><h3>🎁 Entrega de suministros</h3><p>Artículos de primera necesidad para familias en situaciones de vulnerabilidad o desastres.</p></div>
+          <div class="card"><h3>🛣️ Mejoras barriales</h3><p>Perelló Contigo acompaña a los comunitarios en bacheo de callejones, techado y espacios públicos.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MANIFIESTO -->
+    <section id="manifiesto" style="background:#040614; border-top:1px solid var(--line); border-bottom:1px solid var(--line);">
+      <div class="wrap">
+        <div class="sh">
+          <h2>FUCDECPASA. <span class="text-fire">Perelló Contigo.</span> Obras con la gente.</h2>
+          <p>Seis principios inquebrantables que marcan cada paso de nuestra gestión en el terreno.</p>
+        </div>
+
+        <div class="grid-3">
+          <div class="card mani-card" data-num="01"><h3>FUCDECPASA no promete humo</h3><p>La Fundación llega, escucha las necesidades reales y resuelve sin rodeos ni politiquería.</p></div>
+          <div class="card mani-card" data-num="02"><h3>La obra se ve en el asfalto</h3><p>Se ve en el callejón, en la cancha y en la mesa de las familias necesitadas, no en vallas vacías.</p></div>
+          <div class="card mani-card" data-num="03"><h3>Del play a la junta de vecinos</h3><p>Ramón Peña Perelló camina los sectores cuando no hay cámaras, compartiendo hombro con hombro.</p></div>
+          <div class="card mani-card" data-num="04"><h3>FUCDECPASA vuelve siempre</h3><p>No somos de una foto y desaparecer. Regresamos semana a semana a dar seguimiento a cada familia.</p></div>
+          <div class="card mani-card" data-num="05"><h3>Perelló Contigo habla claro</h3><p>Hablamos con la verdad por delante. Transparencia absoluta en la entrega de cada recurso.</p></div>
+          <div class="card mani-card" data-num="06"><h3>Manos y corazón entregados</h3><p>FUCDECPASA lo hace con tiempo, dedicación y respeto infinito hacia la dignidad humana.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FRENTES -->
+    <section id="ejes">
+      <div class="wrap">
+        <div class="sh">
+          <h2>Dónde trabaja <span class="text-cyan">FUCDECPASA</span></h2>
+          <p>Cuatro pilares estratégicos permanentes en Santo Domingo.</p>
+        </div>
+
+        <div class="grid-4">
+          <div class="card" style="padding:0; overflow:hidden;">
+            <img id="img-frente-deporte" src="https://lh3.googleusercontent.com/d/1ex5S5sh0G2n6dVivBG7DzSGTx42dRG76" alt="Deporte" style="aspect-ratio:16/10; object-fit:cover; width:100%;">
+            <div style="padding:20px;"><h3>Deporte</h3><p>Copas, uniformes y torneos para mantener a la juventud con disciplina.</p></div>
+          </div>
+          <div class="card" style="padding:0; overflow:hidden;">
+            <img id="img-frente-puya" src="https://lh3.googleusercontent.com/d/1nAqKLsewcGz93NKQj0ze2VFQ9XEHh8YG" alt="Comunidad" style="aspect-ratio:16/10; object-fit:cover; width:100%;">
+            <div style="padding:20px;"><h3>Comunidad</h3><p>La Puya de Arroyo Hondo, La Agustina y Hoyo del Chulín activos.</p></div>
+          </div>
+          <div class="card" style="padding:0; overflow:hidden;">
+            <img id="img-frente-madres" src="https://lh3.googleusercontent.com/d/1oUW8Ha5uTI6aITnmIpm3g8yTgJOW2aMj" alt="Obra Social" style="aspect-ratio:16/10; object-fit:cover; width:100%;">
+            <div style="padding:20px;"><h3>Obra Social</h3><p>Madres solteras, niños y familias vulnerables respaldadas.</p></div>
+          </div>
+          <div class="card" style="padding:0; overflow:hidden;">
+            <img id="img-frente-radio" src="https://lh3.googleusercontent.com/d/1qfBMddLXVLWwy4vAa_IA8mSU3240uSWr" alt="Diálogo" style="aspect-ratio:16/10; object-fit:cover; width:100%;">
+            <div style="padding:20px;"><h3>Diálogo</h3><p>Espacios en G&amp;S Radio TV y medios para canalizar denuncias.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GALERÍA DE OBRAS EN ACCIÓN -->
+    <section id="accion" style="background:#070b24; border-top:1px solid var(--line); border-bottom:1px solid var(--line);">
+      <div class="wrap">
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:16px; margin-bottom:30px;">
+          <div class="sh" style="margin-bottom:0;">
+            <h2>Obras en <span class="text-fire">Acción</span></h2>
+            <p>Toca una foto para ampliarla en alta resolución. Cero montajes, trabajo de verdad.</p>
+          </div>
+          <button class="btn btn-fire btn-sm" onclick="openAdminTab('tab-media')" type="button">🔒 Subir Fotos (Admin)</button>
+        </div>
+
+        <div class="gallery-filters" id="gallery-filter-buttons">
+          <button class="active" onclick="filterGallery('todo', this)">Todo</button>
+          <button onclick="filterGallery('deporte', this)">Deporte</button>
+          <button onclick="filterGallery('comunidad', this)">Comunidad</button>
+          <button onclick="filterGallery('medios', this)">Medios</button>
+          <button onclick="filterGallery('mas', this)">Más Fotos</button>
+        </div>
+
+        <div class="gallery-grid" id="gallery-container"></div>
+      </div>
+    </section>
+
+    <!-- VIDEOS -->
+    <section id="medios">
+      <div class="wrap">
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:16px; margin-bottom:30px;">
+          <div class="sh" style="margin-bottom:0;">
+            <h2>Medios &amp; Videos <span class="text-cyan">Destacados</span></h2>
+            <p>Entrevistas y coberturas en vivo de FUCDECPASA y Ramón Peña Perelló.</p>
+          </div>
+          <button class="btn btn-admin btn-sm" onclick="openAdminTab('tab-videos')" type="button">🔒 Añadir Video (Admin)</button>
+        </div>
+
+        <div class="grid-3" id="videos-container"></div>
+      </div>
+    </section>
+
+    <!-- CONTACTO -->
+    <section id="contacto" style="background:#03040f; border-top:3px solid var(--orange);">
+      <div class="wrap contact-grid">
+        <div>
+          <h2>Hablemos con <span class="text-fire">FUCDECPASA</span></h2>
+          <p style="color:#cbd5e1; margin:16px 0 24px; font-size:1.15rem;">
+            ¿Tienes una solicitud comunitaria, una invitación a tu sector o un proyecto juvenil? Escríbenos o llámanos directamente.
+          </p>
+
+          <div style="display:grid; gap:16px; margin-bottom:28px;">
+            <div class="card" style="padding:18px;">
+              <strong style="color:#94a3b8; font-size:0.85rem; text-transform:uppercase;">Teléfono Oficial</strong>
+              <div style="font-family:'Barlow Condensed',sans-serif; font-weight:900; font-size:2rem; color:var(--orange);">
+                829-745-7285
+              </div>
+            </div>
+            <div class="card" style="padding:18px;">
+              <strong style="color:#94a3b8; font-size:0.85rem; text-transform:uppercase;">Zona de Cobertura</strong>
+              <p style="font-weight:bold; color:#fff; margin-top:4px;">Santo Domingo · La Puya, La Agustina, Hoyo del Chulín</p>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            <a class="btn btn-wa" href="https://wa.me/18297457285?text=Hola%20FUCDECPASA%2C%20quiero%20m%C3%A1s%20informaci%C3%B3n" target="_blank" rel="noopener">Escribir por WhatsApp</a>
+            <a class="btn btn-fire" href="tel:+18297457285">Llamar Ahora</a>
+          </div>
+        </div>
+
+        <form class="contact-box" id="contact-form" onsubmit="handleFormSubmit(event)">
+          <h3 style="font-size:1.8rem;">Envía tu Solicitud</h3>
+          <p style="font-size:0.85rem; color:#94a3b8;">Llega en tiempo real al panel administrativo de la Fundación.</p>
+          
+          <input type="text" id="f-nombre" required placeholder="Tu Nombre Completo">
+          <input type="text" id="f-sector" required placeholder="Sector o Barrio (Ej.: La Agustina)">
+          <input type="email" id="f-email" required placeholder="tucorreo@ejemplo.com">
+          
+          <select id="f-motivo">
+            <option>Tengo una solicitud comunitaria</option>
+            <option>Quiero apoyar a FUCDECPASA</option>
+            <option>Apoyo para torneo o club deportivo</option>
+            <option>Invitación a una actividad</option>
+            <option>Prensa o medios</option>
+            <option>Otro motivo</option>
+          </select>
+
+          <textarea id="f-mensaje" rows="4" required placeholder="Cuéntanos con detalles cómo podemos coordinar y ayudar..."></textarea>
+          
+          <button class="btn btn-fire" type="submit">Enviar Mensaje</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer style="background:#02030a; border-top:1px solid var(--line); padding:30px 0; text-align:center; color:#64748b; font-size:0.9rem;">
+    <div class="wrap" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <span>© 2026 Fundación FUCDECPASA · Ramón Peña Perelló</span>
+      <button class="btn btn-sec btn-sm" onclick="toggleAdmin(true)" type="button">🔒 Acceso Admin</button>
+      <a href="#inicio" style="color:var(--orange);">Subir al Inicio ↑</a>
+    </div>
+  </footer>
+
+  <!-- FLOATING ACTION BUTTONS -->
+  <div class="fab-bar">
+    <button class="fab-btn fab-admin" onclick="toggleAdmin(true)" title="Acceso al Panel">🔒</button>
+    <a class="fab-btn fab-wa" href="https://wa.me/18297457285" target="_blank" rel="noopener" title="WhatsApp">💬</a>
+  </div>
+
+  <!-- LIGHTBOX MODAL -->
+  <dialog class="lightbox-modal" id="lightbox">
+    <div class="lb-content">
+      <button class="lb-close" onclick="closeLightbox()">✕</button>
+      <img id="lb-img" src="" alt="Foto ampliada">
+      <p id="lb-cap" style="font-weight:bold; font-size:1.2rem; text-align:center; margin-top:12px;"></p>
+    </div>
+  </dialog>
+
+  <!-- CONTROL PANEL (ADMIN DRAWER) -->
+  <div class="admin-overlay" id="admin-overlay" onclick="toggleAdmin(false)"></div>
+  <aside class="admin-drawer" id="admin-drawer">
+    <div class="admin-header">
+      <div>
+        <h3 style="font-size:1.6rem; color:#fff;">Panel de Control FUCDECPASA</h3>
+        <p style="font-size:0.8rem; color:#94a3b8;">Gestión protegida con contraseña · Ramón Peña Perelló</p>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <button onclick="logoutAdmin()" style="background:rgba(239,68,68,0.2); border:1px solid rgba(239,68,68,0.5); color:#fca5a5; padding:6px 12px; border-radius:8px; font-size:0.8rem; font-weight:bold; cursor:pointer;">Cerrar Sesión</button>
+        <button onclick="toggleAdmin(false)" style="background:transparent; border:0; color:#fff; font-size:1.5rem; cursor:pointer;">✕</button>
+      </div>
+    </div>
+
+    <div class="admin-tabs">
+      <button class="active" onclick="showAdminTab('tab-analytics', this)">📊 Analítica en Vivo</button>
+      <button onclick="showAdminTab('tab-texts', this)">✍️ Textos</button>
+      <button onclick="showAdminTab('tab-media', this)">🖼️ Galería &amp; Fotos</button>
+      <button onclick="showAdminTab('tab-videos', this)">🎬 Videos</button>
+      <button onclick="showAdminTab('tab-messages', this)">📬 Mensajes</button>
+      <button onclick="showAdminTab('tab-backup', this)">💾 Respaldos</button>
+    </div>
+
+    <div class="admin-body">
+      <!-- TAB 1: ANALYTICS -->
+      <div id="tab-analytics" class="admin-tab-content">
+        <h4 style="margin-bottom:14px;">Métricas en Tiempo Real</h4>
+        <div class="metric-grid">
+          <div class="metric-card">
+            <span style="font-size:0.75rem; color:#10b981; font-weight:bold;">● EN VIVO</span>
+            <div class="val" style="color:#10b981;" id="m-active-users">14</div>
+            <span style="font-size:0.8rem; color:#94a3b8;">Usuarios activos ahora</span>
+          </div>
+          <div class="metric-card">
+            <span style="font-size:0.75rem; color:#94a3b8; font-weight:bold;">VISITAS HOY</span>
+            <div class="val" id="m-visits-today">382</div>
+            <span style="font-size:0.8rem; color:#00d1ff;">+14% vs ayer</span>
+          </div>
+          <div class="metric-card">
+            <span style="font-size:0.75rem; color:#94a3b8; font-weight:bold;">CLICS WHATSAPP</span>
+            <div class="val" style="color:#ff6b00;" id="m-wa-clicks">94</div>
+            <span style="font-size:0.8rem; color:#94a3b8;">Interacciones directas</span>
+          </div>
+          <div class="metric-card">
+            <span style="font-size:0.75rem; color:#94a3b8; font-weight:bold;">SOLICITUDES</span>
+            <div class="val" style="color:#38bdf8;" id="m-msg-count">0</div>
+            <span style="font-size:0.8rem; color:#94a3b8;">En bandeja</span>
+          </div>
+        </div>
+
+        <h5 style="margin:20px 0 10px;">Interés por Sección (Vistas acumuladas)</h5>
+        <div style="background:#0e1436; padding:16px; border-radius:12px; border:1px solid var(--line); display:grid; gap:10px; font-size:0.85rem;">
+          <div><div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>Hero / Portada</span><span>512</span></div><div style="background:#050716; height:8px; border-radius:4px;"><div style="background:#ff6b00; width:90%; height:100%; border-radius:4px;"></div></div></div>
+          <div><div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>Galería de Obras</span><span>642</span></div><div style="background:#050716; height:8px; border-radius:4px;"><div style="background:#fbbf24; width:100%; height:100%; border-radius:4px;"></div></div></div>
+          <div><div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>Frentes Barriales</span><span>380</span></div><div style="background:#050716; height:8px; border-radius:4px;"><div style="background:#00d1ff; width:65%; height:100%; border-radius:4px;"></div></div></div>
+          <div><div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>Videos de Medios</span><span>295</span></div><div style="background:#050716; height:8px; border-radius:4px;"><div style="background:#ff2e63; width:48%; height:100%; border-radius:4px;"></div></div></div>
+        </div>
+
+        <div style="margin-top:20px;">
+          <button class="btn btn-sec btn-sm" onclick="exportAnalyticsJSON()">📥 Exportar Reporte JSON</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: TEXTOS -->
+      <div id="tab-texts" class="admin-tab-content" style="display:none;">
+        <h4 style="margin-bottom:14px;">Modificar Textos de la Web</h4>
+        <form style="display:grid; gap:12px;" onsubmit="saveTexts(event)">
+          <label style="font-size:0.8rem; font-weight:bold; color:#94a3b8;">TÍTULO LÍNEA 1
+            <input type="text" id="edit-t1" style="margin-top:4px;">
+          </label>
+          <label style="font-size:0.8rem; font-weight:bold; color:#94a3b8;">TÍTULO LÍNEA 2 (GRADIENTE)
+            <input type="text" id="edit-t2" style="margin-top:4px;">
+          </label>
+          <label style="font-size:0.8rem; font-weight:bold; color:#94a3b8;">DESCRIPCIÓN HERO
+            <textarea id="edit-lead" rows="3" style="margin-top:4px;"></textarea>
+          </label>
+          <label style="font-size:0.8rem; font-weight:bold; color:#94a3b8;">LEMA CONTUNDENTE
+            <input type="text" id="edit-punch" style="margin-top:4px;">
+          </label>
+          <label style="font-size:0.8rem; font-weight:bold; color:#94a3b8;">TELÉFONO OFICIAL
+            <input type="text" id="edit-phone" style="margin-top:4px;">
+          </label>
+          <button class="btn btn-fire" type="submit">Guardar Textos en Vivo</button>
+        </form>
+      </div>
+
+      <!-- TAB 3: IMÁGENES -->
+      <div id="tab-media" class="admin-tab-content" style="display:none;">
+        <h4 style="margin-bottom:14px;">Subir o Cambiar Fotografías</h4>
+        <div style="background:#0e1436; padding:18px; border-radius:12px; border:1px solid var(--line); margin-bottom:20px;">
+          <h5 style="margin-bottom:8px;">Subir Nueva Foto a la Galería</h5>
+          <input type="file" id="new-photo-file" accept="image/*" onchange="previewUpload(event)" style="margin-bottom:10px;">
+          <input type="text" id="new-photo-title" placeholder="Pie de foto / título..." style="margin-bottom:10px;">
+          <select id="new-photo-cat" style="margin-bottom:10px;">
+            <option value="deporte">Deporte</option>
+            <option value="comunidad">Comunidad</option>
+            <option value="medios">Medios</option>
+            <option value="mas">Más Fotos</option>
+          </select>
+          <button class="btn btn-fire btn-sm" onclick="addNewPhoto()" type="button">Publicar en Galería</button>
+        </div>
+
+        <h5 style="margin-bottom:10px;">Fotos Actuales (<span id="photo-count-label">0</span>)</h5>
+        <div id="admin-gallery-list" style="display:grid; gap:10px; max-height:350px; overflow-y:auto;"></div>
+      </div>
+
+      <!-- TAB 4: VIDEOS -->
+      <div id="tab-videos" class="admin-tab-content" style="display:none;">
+        <h4 style="margin-bottom:14px;">Gestionar Videos de YouTube</h4>
+        <div style="background:#0e1436; padding:18px; border-radius:12px; border:1px solid var(--line); margin-bottom:20px;">
+          <h5 style="margin-bottom:8px;">Añadir Nuevo Video</h5>
+          <input type="text" id="new-video-url" placeholder="Enlace o ID de YouTube (Ej: im1IIWbTuWw)" style="margin-bottom:10px;">
+          <input type="text" id="new-video-title" placeholder="Título del Video" style="margin-bottom:10px;">
+          <input type="text" id="new-video-desc" placeholder="Descripción breve..." style="margin-bottom:10px;">
+          <button class="btn btn-admin btn-sm" onclick="addNewVideo()" type="button">Guardar Video</button>
+        </div>
+        <div id="admin-videos-list" style="display:grid; gap:10px;"></div>
+      </div>
+
+      <!-- TAB 5: MENSAJES -->
+      <div id="tab-messages" class="admin-tab-content" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <h4>Solicitudes Recibidas</h4>
+          <button class="btn btn-sec btn-sm" onclick="exportMessagesCSV()">📥 Descargar CSV</button>
+        </div>
+        <div id="admin-messages-list" style="display:grid; gap:12px;"></div>
+      </div>
+
+      <!-- TAB 6: BACKUP -->
+      <div id="tab-backup" class="admin-tab-content" style="display:none;">
+        <h4 style="margin-bottom:14px;">Copias de Seguridad &amp; Supabase</h4>
+        <div style="background:#0e1436; padding:18px; border-radius:12px; border:1px solid var(--line); margin-bottom:16px;">
+          <h5>Respaldo Completo en Archivo JSON</h5>
+          <p style="font-size:0.85rem; color:#94a3b8; margin:8px 0 12px;">Descarga toda la configuración, textos y fotos en tu computadora.</p>
+          <button class="btn btn-fire btn-sm" onclick="downloadBackup()">📥 Descargar Respaldo JSON</button>
+        </div>
+        <div style="background:#0e1436; padding:18px; border-radius:12px; border:1px solid var(--line);">
+          <h5 style="color:#ef4444;">Restablecer Valores Iniciales</h5>
+          <p style="font-size:0.85rem; color:#94a3b8; margin:8px 0 12px;">Vuelve a la configuración de fábrica de la Fundación FUCDECPASA.</p>
+          <button class="btn btn-sec btn-sm" onclick="resetFactory()">Restaurar de Fábrica</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    const SUPABASE_URL = 'https://ficmlenvtwirdimienue.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZpY21sZW52dHdpcmRpbWllbnVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDcyNzMsImV4cCI6MjEwODEyMzI3M30.zLV1b_pV4z9TJSU4wyQq0Nuc4NOigCs44MOoPmiBe9A';
+    let supabaseClient = null;
+    try {
+      if(window.supabase) {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      }
+    } catch(e) { console.warn("Supabase init fallback:", e); }
+
+    const DEFAULT_GALLERY = [
+      { id: '1', title: 'Reconocimiento especial en el play del Hoyo del Chulín', cat: 'deporte', img: 'https://lh3.googleusercontent.com/d/1wI61hAIcgN39IGdGV3fhEstB56cc-jid' },
+      { id: '2', title: 'Entrega de copa a jóvenes baloncelistas', cat: 'deporte', img: 'https://lh3.googleusercontent.com/d/1ex5S5sh0G2n6dVivBG7DzSGTx42dRG76' },
+      { id: '3', title: 'Foto de grupo con jugadores y trofeo', cat: 'deporte', img: 'https://lh3.googleusercontent.com/d/1cMU-2UrTKdMTAdISPisBceiGUwC--8OI' },
+      { id: '4', title: 'Comunidad de La Puya de Arroyo Hondo', cat: 'comunidad', img: 'https://lh3.googleusercontent.com/d/1nAqKLsewcGz93NKQj0ze2VFQ9XEHh8YG' },
+      { id: '5', title: 'Encuentro con Junta de Vecinos de La Agustina', cat: 'comunidad', img: 'https://lh3.googleusercontent.com/d/1QbLaQqdiqh7gKGEi0EnFO8yfCfrLpjqf' },
+      { id: '6', title: 'Actividad de las madres en el Club Payero', cat: 'comunidad', img: 'https://lh3.googleusercontent.com/d/1oUW8Ha5uTI6aITnmIpm3g8yTgJOW2aMj' },
+      { id: '7', title: 'Explicando los proyectos en G&S Radio TV', cat: 'medios', img: 'https://lh3.googleusercontent.com/d/1qfBMddLXVLWwy4vAa_IA8mSU3240uSWr' },
+      { id: '8', title: 'Jornada comunitaria y entrega de insumos', cat: 'mas', img: 'https://lh3.googleusercontent.com/d/1NC4XXKzDxn6fiOZLdtnn5pzQ7O6BF87P' }
+    ];
+
+    const DEFAULT_VIDEOS = [
+      { id: 'v1', title: 'Entrevista Estelar con Ramón Peña Perelló', desc: 'Conversación sobre la Fundación y el compromiso barrial.', yt: 'im1IIWbTuWw' },
+      { id: 'v2', title: 'Cobertura en Vivo: Recorrido Barrial', desc: 'Recorrido por los sectores y líderes barriales.', yt: 'fAWAD8RZvb8' },
+      { id: 'v3', title: 'Gran Encuentro Deportivo Juvenil', desc: 'Apoyo a las ligas infantiles y entrega de reconocimientos.', yt: 'Y5b7YIHZKQ0' }
+    ];
+
+    let gallery = JSON.parse(localStorage.getItem('fucdec_gallery')) || DEFAULT_GALLERY;
+    let videos = JSON.parse(localStorage.getItem('fucdec_videos')) || DEFAULT_VIDEOS;
+    let messages = JSON.parse(localStorage.getItem('fucdec_msgs')) || [];
+    let savedTexts = JSON.parse(localStorage.getItem('fucdec_texts')) || null;
+
+    let currentFilter = 'todo';
+    function renderGallery() {
+      const container = document.getElementById('gallery-container');
+      const filtered = gallery.filter(g => currentFilter === 'todo' || g.cat === currentFilter);
+      container.innerHTML = '';
+      filtered.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'photo-item';
+        div.onclick = () => openLightbox(item.img, item.title);
+        div.innerHTML = `<img src="${item.img}" alt="${item.title}" loading="lazy"><div class="cap">${item.title}</div>`;
+        container.appendChild(div);
+      });
+      document.getElementById('photo-count-label').textContent = gallery.length;
+      renderAdminGallery();
+    }
+
+    function filterGallery(cat, btn) {
+      currentFilter = cat;
+      document.querySelectorAll('#gallery-filter-buttons button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderGallery();
+    }
+
+    function renderVideos() {
+      const container = document.getElementById('videos-container');
+      container.innerHTML = '';
+      videos.forEach(v => {
+        const div = document.createElement('div');
+        div.className = 'video-card';
+        div.onclick = () => window.open('https://www.youtube.com/watch?v=' + v.yt, '_blank');
+        div.innerHTML = `
+          <div class="video-thumb">
+            <img src="https://img.youtube.com/vi/${v.yt}/hqdefault.jpg" alt="${v.title}">
+            <div class="video-play-btn"><div>▶</div></div>
+          </div>
+          <div class="video-info">
+            <h3>${v.title}</h3>
+            <p>${v.desc}</p>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+      renderAdminVideos();
+    }
+
+    const lb = document.getElementById('lightbox');
+    function openLightbox(src, cap) {
+      document.getElementById('lb-img').src = src;
+      document.getElementById('lb-cap').textContent = cap;
+      lb.showModal();
+    }
+    function closeLightbox() { lb.close(); }
+
+    // SECURITY: PASSWORD PROTECTION (perello2026)
+    const ADMIN_PASS = 'perello2026';
+    let isAdminAuth = localStorage.getItem('fucdec_auth_token') === ADMIN_PASS;
+
+    function checkAdminAuth(callback) {
+      if (isAdminAuth) {
+        if (callback) callback();
+        return true;
+      }
+      const entered = prompt('🔒 Acceso Protegido - Fundación FUCDECPASA\nIntroduce la contraseña de administración para continuar:');
+      if (entered && entered.trim() === ADMIN_PASS) {
+        isAdminAuth = true;
+        localStorage.setItem('fucdec_auth_token', ADMIN_PASS);
+        alert('✓ Contraseña correcta. Acceso concedido al panel.');
+        if (callback) callback();
+        return true;
+      } else if (entered !== null) {
+        alert('❌ Contraseña incorrecta. El acceso y las modificaciones están restringidos a la administración.');
+      }
+      return false;
+    }
+
+    function logoutAdmin() {
+      isAdminAuth = false;
+      localStorage.removeItem('fucdec_auth_token');
+      document.getElementById('admin-drawer').classList.remove('open');
+      document.getElementById('admin-overlay').classList.remove('open');
+      alert('Sesión administrativa cerrada.');
+    }
+
+    // ADMIN DRAWER
+    function toggleAdmin(open) {
+      if (open) {
+        checkAdminAuth(() => {
+          document.getElementById('admin-drawer').classList.add('open');
+          document.getElementById('admin-overlay').classList.add('open');
+        });
+      } else {
+        document.getElementById('admin-drawer').classList.remove('open');
+        document.getElementById('admin-overlay').classList.remove('open');
+      }
+    }
+
+    function showAdminTab(tabId, btn) {
+      document.querySelectorAll('.admin-tab-content').forEach(c => c.style.display = 'none');
+      document.querySelectorAll('.admin-tabs button').forEach(b => b.classList.remove('active'));
+      document.getElementById(tabId).style.display = 'block';
+      if(btn) btn.classList.add('active');
+    }
+
+    function openAdminTab(tabId) {
+      checkAdminAuth(() => {
+        document.getElementById('admin-drawer').classList.add('open');
+        document.getElementById('admin-overlay').classList.add('open');
+        const btn = Array.from(document.querySelectorAll('.admin-tabs button')).find(b => b.getAttribute('onclick').includes(tabId));
+        showAdminTab(tabId, btn);
+      });
+    }
+
+    // ADD PHOTO IN ADMIN
+    let uploadedBase64 = '';
+    function previewUpload(e) {
+      const file = e.target.files[0];
+      if(file) {
+        const r = new FileReader();
+        r.onload = () => { uploadedBase64 = r.result; };
+        r.readAsDataURL(file);
+      }
+    }
+
+    function addNewPhoto() {
+      if (!checkAdminAuth()) return;
+      const title = document.getElementById('new-photo-title').value.trim();
+      const cat = document.getElementById('new-photo-cat').value;
+      if(!uploadedBase64 && !title) {
+        alert('Por favor selecciona una foto y escribe un título');
+        return;
+      }
+      gallery.unshift({
+        id: 'photo-' + Date.now(),
+        title: title || 'Jornada comunitaria FUCDECPASA',
+        cat: cat,
+        img: uploadedBase64 || 'https://lh3.googleusercontent.com/d/1NC4XXKzDxn6fiOZLdtnn5pzQ7O6BF87P'
+      });
+      localStorage.setItem('fucdec_gallery', JSON.stringify(gallery));
+      renderGallery();
+      document.getElementById('new-photo-title').value = '';
+      uploadedBase64 = '';
+      alert('¡Foto añadida a la galería con éxito!');
+    }
+
+    function renderAdminGallery() {
+      const list = document.getElementById('admin-gallery-list');
+      if(!list) return;
+      list.innerHTML = '';
+      gallery.forEach((item, idx) => {
+        const div = document.createElement('div');
+        div.style = "display:flex; justify-content:space-between; align-items:center; background:#0e1436; padding:10px; border-radius:8px;";
+        div.innerHTML = `
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <img src="${item.img}" style="width:40px; height:40px; object-fit:cover; border-radius:6px;">
+            <span style="font-size:0.85rem; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:260px;">${item.title}</span>
+          </div>
+          <button style="background:#ef4444; border:0; color:#fff; padding:4px 8px; border-radius:6px; cursor:pointer;" onclick="deletePhoto(${idx})">Eliminar</button>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function deletePhoto(idx) {
+      if (!checkAdminAuth()) return;
+      if(confirm('¿Eliminar esta foto?')) {
+        gallery.splice(idx, 1);
+        localStorage.setItem('fucdec_gallery', JSON.stringify(gallery));
+        renderGallery();
+      }
+    }
+
+    // ADD VIDEO IN ADMIN
+    function addNewVideo() {
+      if (!checkAdminAuth()) return;
+      const url = document.getElementById('new-video-url').value.trim();
+      const title = document.getElementById('new-video-title').value.trim();
+      const desc = document.getElementById('new-video-desc').value.trim();
+      let ytId = url;
+      if(url.includes('v=')) ytId = url.split('v=')[1].split('&')[0];
+      if(url.includes('youtu.be/')) ytId = url.split('youtu.be/')[1].split('?')[0];
+
+      if(!ytId || !title) {
+        alert('Por favor ingresa un enlace de YouTube y un título');
+        return;
+      }
+      videos.unshift({ id: 'v-' + Date.now(), title, desc: desc || 'Fundación FUCDECPASA', yt: ytId });
+      localStorage.setItem('fucdec_videos', JSON.stringify(videos));
+      renderVideos();
+      document.getElementById('new-video-url').value = '';
+      document.getElementById('new-video-title').value = '';
+      document.getElementById('new-video-desc').value = '';
+      alert('¡Video añadido!');
+    }
+
+    function renderAdminVideos() {
+      const list = document.getElementById('admin-videos-list');
+      if(!list) return;
+      list.innerHTML = '';
+      videos.forEach((v, idx) => {
+        const div = document.createElement('div');
+        div.style = "display:flex; justify-content:space-between; align-items:center; background:#0e1436; padding:10px; border-radius:8px;";
+        div.innerHTML = `
+          <div>
+            <strong style="font-size:0.9rem;">${v.title}</strong>
+            <p style="font-size:0.75rem; color:#94a3b8;">ID: ${v.yt}</p>
+          </div>
+          <button style="background:#ef4444; border:0; color:#fff; padding:4px 8px; border-radius:6px; cursor:pointer;" onclick="deleteVideo(${idx})">Eliminar</button>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function deleteVideo(idx) {
+      if (!checkAdminAuth()) return;
+      if(confirm('¿Eliminar este video?')) {
+        videos.splice(idx, 1);
+        localStorage.setItem('fucdec_videos', JSON.stringify(videos));
+        renderVideos();
+      }
+    }
+
+    // FORM SUBMIT (SUPABASE + LOCAL STORAGE)
+    async function handleFormSubmit(e) {
+      e.preventDefault();
+      const payload = {
+        nombre: document.getElementById('f-nombre').value,
+        sector: document.getElementById('f-sector').value,
+        email: document.getElementById('f-email').value,
+        motivo: document.getElementById('f-motivo').value,
+        mensaje: document.getElementById('f-mensaje').value,
+        fecha: new Date().toLocaleString()
+      };
+
+      messages.unshift(payload);
+      localStorage.setItem('fucdec_msgs', JSON.stringify(messages));
+      renderAdminMessages();
+
+      if(supabaseClient) {
+        try {
+          await supabaseClient.from('mensajes').insert([{
+            nombre: payload.nombre,
+            sector: payload.sector,
+            email: payload.email,
+            motivo: payload.motivo,
+            mensaje: payload.mensaje
+          }]);
+        } catch(err) { console.warn("Supabase error:", err); }
+      }
+
+      if(window.confetti) window.confetti({ particleCount: 50, spread: 60 });
+      alert('¡Mensaje enviado exitosamente a la Fundación FUCDECPASA!');
+      document.getElementById('contact-form').reset();
+    }
+
+    function renderAdminMessages() {
+      const list = document.getElementById('admin-messages-list');
+      document.getElementById('m-msg-count').textContent = messages.length;
+      if(!list) return;
+      if(messages.length === 0) {
+        list.innerHTML = '<p style="color:#64748b; font-size:0.9rem;">No hay mensajes registrados aún.</p>';
+        return;
+      }
+      list.innerHTML = '';
+      messages.forEach((m, idx) => {
+        const div = document.createElement('div');
+        div.style = "background:#0e1436; padding:14px; border-radius:10px; border:1px solid var(--line); font-size:0.85rem;";
+        div.innerHTML = `
+          <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+            <strong style="color:#fff; font-size:1rem;">${m.nombre} (${m.sector})</strong>
+            <span style="color:#64748b; font-size:0.75rem;">${m.fecha}</span>
+          </div>
+          <p style="color:#fbbf24; font-weight:bold; margin-bottom:4px;">${m.motivo}</p>
+          <p style="color:#cbd5e1; margin-bottom:10px;">${m.mensaje}</p>
+          <div style="display:flex; gap:8px;">
+            <a class="btn btn-wa btn-sm" href="https://wa.me/?text=Hola%20${encodeURIComponent(m.nombre)}%2C%20saludos%20de%20la%20Fundaci%C3%B3n%20FUCDECPASA" target="_blank">Responder por WhatsApp</a>
+            <button style="background:#ef4444; border:0; color:#fff; padding:6px 12px; border-radius:8px; cursor:pointer;" onclick="deleteMsg(${idx})">Eliminar</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function deleteMsg(idx) {
+      if (!checkAdminAuth()) return;
+      messages.splice(idx, 1);
+      localStorage.setItem('fucdec_msgs', JSON.stringify(messages));
+      renderAdminMessages();
+    }
+
+    function exportMessagesCSV() {
+      if (!checkAdminAuth()) return;
+      if(!messages.length) return alert('No hay mensajes');
+      const csv = 'Fecha,Nombre,Sector,Email,Motivo,Mensaje\n' + messages.map(m => `"${m.fecha}","${m.nombre}","${m.sector}","${m.email}","${m.motivo}","${m.mensaje.replace(/"/g, '""')}"`).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'mensajes-fucdecpasa.csv';
+      a.click();
+    }
+
+    // EDIT TEXTS
+    function initTexts() {
+      if(!savedTexts) return;
+      if(savedTexts.t1) document.getElementById('txt-hero-title1').textContent = savedTexts.t1;
+      if(savedTexts.t2) document.getElementById('txt-hero-title2').textContent = savedTexts.t2;
+      if(savedTexts.lead) document.getElementById('txt-hero-lead').textContent = savedTexts.lead;
+      if(savedTexts.punch) document.getElementById('txt-hero-punch').textContent = savedTexts.punch;
+      if(savedTexts.phone) document.getElementById('txt-phone-display').textContent = savedTexts.phone;
+    }
+
+    function saveTexts(e) {
+      e.preventDefault();
+      if (!checkAdminAuth()) return;
+      savedTexts = {
+        t1: document.getElementById('edit-t1').value,
+        t2: document.getElementById('edit-t2').value,
+        lead: document.getElementById('edit-lead').value,
+        punch: document.getElementById('edit-punch').value,
+        phone: document.getElementById('edit-phone').value
+      };
+      localStorage.setItem('fucdec_texts', JSON.stringify(savedTexts));
+      initTexts();
+      alert('¡Textos guardados en vivo!');
+    }
+
+    // BACKUP
+    function downloadBackup() {
+      if (!checkAdminAuth()) return;
+      const data = { gallery, videos, messages, savedTexts };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'respaldo-fucdecpasa-web.json';
+      a.click();
+    }
+
+    function exportAnalyticsJSON() {
+      if (!checkAdminAuth()) return;
+      const data = { activos: 14, visitasHoy: 382, waClicks: 94, fecha: new Date() };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'analitica-fucdecpasa.json';
+      a.click();
+    }
+
+    function resetFactory() {
+      if (!checkAdminAuth()) return;
+      if(confirm('¿Restaurar de fábrica?')) {
+        localStorage.clear();
+        location.reload();
+      }
+    }
+
+    function compartirPagina() {
+      if(navigator.share) {
+        navigator.share({ title: 'Fundación FUCDECPASA', url: location.href });
+      } else {
+        navigator.clipboard.writeText(location.href);
+        alert('Enlace copiado al portapapeles');
+      }
+    }
+
+    // SIMULATE ACTIVE USERS IN REAL TIME
+    setInterval(() => {
+      const val = Math.floor(Math.random() * 5) + 12;
+      document.getElementById('live-users-header').textContent = val;
+      const mVal = document.getElementById('m-active-users');
+      if(mVal) mVal.textContent = val;
+    }, 4000);
+
+    // INITIALIZE
+    renderGallery();
+    renderVideos();
+    renderAdminMessages();
+    initTexts();
+  </script>
+</body>
+</html>

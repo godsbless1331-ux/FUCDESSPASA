@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --font-display: 'Barlow Condensed', Impact, sans-serif;
+    --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-scale: 16px;
+  }
+
+  html {
+    font-size: var(--font-scale);
+  }
+
+  body {
+    font-family: var(--font-body);
+    background-color: #050716;
+    color: #f1f5f9;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: 0.015em;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.font-preset-barlow {
+  --font-display: 'Barlow Condensed', Impact, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.font-preset-oswald {
+  --font-display: 'Oswald', Impact, sans-serif;
+  --font-body: 'Public Sans', system-ui, sans-serif;
+}
+
+.font-preset-bricolage {
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+}
+
+.font-preset-playfair {
+  --font-display: 'Playfair Display', Georgia, serif;
+  --font-body: 'Source Serif 4', Georgia, serif;
+}
+
+.font-preset-outfit {
+  --font-display: 'Outfit', system-ui, sans-serif;
+  --font-body: 'Manrope', system-ui, sans-serif;
+}
+
+.font-preset-scope {
+  font-family: var(--font-body);
+}
+
+.font-preset-scope h1,
+.font-preset-scope h2,
+.font-preset-scope h3,
+.font-preset-scope h4,
+.font-preset-scope .font-display {
+  font-family: var(--font-display);
+}
+
+.font-scale-compact {
+  --font-scale: 15px;
+}
+
+.font-scale-normal {
+  --font-scale: 16px;
+}
+
+.font-scale-large {
+  --font-scale: 17.5px;
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee {
+  display: inline-flex;
+  width: max-content;
+  animation: marquee-scroll 38s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+}
