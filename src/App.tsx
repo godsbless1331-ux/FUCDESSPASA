@@ -8,7 +8,7 @@ import {
   Lock,
   Mail,
   MapPin,
-  Megaphone,
+  Menu,
   MessageCircle,
   Phone,
   Play,
@@ -16,14 +16,11 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { AdSlot } from './components/AdSlot';
 import { AdminPanel, AdminTabId } from './components/AdminPanel';
-import { AdvertiseModal } from './components/AdvertiseModal';
 import { NewsReaderPage } from './components/NewsView';
 import { NgoAidModal } from './components/NgoAidModal';
 import { ResilientImage } from './components/ResilientImage';
 import {
-  AdPlacement,
   AnalyticsState,
   CmsSnapshot,
   ContactMessage,
@@ -33,8 +30,10 @@ import {
 } from './types';
 import {
   createInitialAnalytics,
+  FONT_PRESETS,
 } from './data/defaults';
 import {
+  getPublicBaseUrl,
   loadAnalytics,
   loadCmsSnapshot,
   pushMessageToSupabase,
@@ -79,10 +78,9 @@ export default function App() {
     () => sessionStorage.getItem(AUTH_SESSION_KEY) === '1'
   );
 
-  const [adModalOpen, setAdModalOpen] = useState(false);
-  const [adModalPlacement, setAdModalPlacement] = useState<AdPlacement | undefined>(undefined);
   const [ngoModalOpen, setNgoModalOpen] = useState(false);
   const [ngoModalMode, setNgoModalMode] = useState<'donacion' | 'voluntariado'>('donacion');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Gallery, Lightbox, Video Player
   const [galleryFilter, setGalleryFilter] = useState<'todo' | GalleryCategory>('todo');
@@ -113,22 +111,51 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3400);
   }, []);
 
-  useEffect(() => {
+  const fontClasses = useMemo(() => {
     const preset = snapshot.config.fontPreset || 'barlow';
+    const presetMeta = FONT_PRESETS[preset] || FONT_PRESETS.barlow;
+    const heading = snapshot.config.headingFont || presetMeta.headingId;
+    const body = snapshot.config.bodyFont || presetMeta.bodyId;
+    const card = snapshot.config.cardFont || presetMeta.cardId;
     const scale = snapshot.config.fontScale || 'normal';
+    const weight = snapshot.config.fontWeightMode || 'bold';
+    const cardStyle = snapshot.config.cardStyle || 'rounded';
+    return [
+      `font-preset-${preset}`,
+      `heading-font-${heading}`,
+      `body-font-${body}`,
+      `card-font-${card}`,
+      `font-scale-${scale}`,
+      `font-weight-${weight}`,
+      `card-style-${cardStyle}`,
+      'font-preset-scope',
+    ].join(' ');
+  }, [
+    snapshot.config.fontPreset,
+    snapshot.config.headingFont,
+    snapshot.config.bodyFont,
+    snapshot.config.cardFont,
+    snapshot.config.fontScale,
+    snapshot.config.fontWeightMode,
+    snapshot.config.cardStyle,
+  ]);
+
+  useEffect(() => {
     const html = document.documentElement;
-    html.classList.remove(
-      'font-preset-barlow',
-      'font-preset-oswald',
-      'font-preset-bricolage',
-      'font-preset-playfair',
-      'font-preset-outfit',
-      'font-scale-compact',
-      'font-scale-normal',
-      'font-scale-large'
+    const toRemove = Array.from(html.classList).filter(
+      (c) =>
+        c.startsWith('font-preset-') ||
+        c.startsWith('heading-font-') ||
+        c.startsWith('body-font-') ||
+        c.startsWith('card-font-') ||
+        c.startsWith('font-scale-') ||
+        c.startsWith('font-weight-') ||
+        c.startsWith('card-style-')
     );
-    html.classList.add(`font-preset-${preset}`, `font-scale-${scale}`, 'font-preset-scope');
-  }, [snapshot.config.fontPreset, snapshot.config.fontScale]);
+    if (toRemove.length) html.classList.remove(...toRemove);
+    html.classList.add(...fontClasses.split(' '));
+    document.title = `${snapshot.config.brandTitle} · ${snapshot.config.brandSubtitle}`;
+  }, [fontClasses, snapshot.config.brandTitle, snapshot.config.brandSubtitle]);
 
   // Listen to browser back/forward
   useEffect(() => {
@@ -277,52 +304,6 @@ export default function App() {
     [notify]
   );
 
-  const handleAdImpression = useCallback((adId: string) => {
-    setSnapshot((prev) => {
-      const next: CmsSnapshot = {
-        ...prev,
-        ads: prev.ads.map((ad) =>
-          ad.id === adId ? { ...ad, impressions: ad.impressions + 1 } : ad
-        ),
-      };
-      saveCmsSnapshot(next);
-      return next;
-    });
-    setAnalytics((prev) => {
-      const next = { ...prev, adImpressions: prev.adImpressions + 1 };
-      saveAnalytics(next);
-      return next;
-    });
-  }, []);
-
-  const handleAdClick = useCallback((adId: string) => {
-    const today = new Date().toISOString().slice(0, 10);
-    setSnapshot((prev) => {
-      const next: CmsSnapshot = {
-        ...prev,
-        ads: prev.ads.map((ad) =>
-          ad.id === adId ? { ...ad, clicks: ad.clicks + 1 } : ad
-        ),
-      };
-      saveCmsSnapshot(next);
-      return next;
-    });
-    setAnalytics((prev) => {
-      const history = [...(prev.dailyHistory || [])];
-      const idx = history.findIndex((d) => d.date === today);
-      if (idx >= 0) {
-        history[idx] = { ...history[idx], adClicks: history[idx].adClicks + 1 };
-      }
-      const next = {
-        ...prev,
-        adClicks: prev.adClicks + 1,
-        dailyHistory: history,
-      };
-      saveAnalytics(next);
-      return next;
-    });
-  }, []);
-
   const trackWhatsappClick = useCallback(() => {
     setAnalytics((prev) => {
       const next = { ...prev, whatsappClicks: prev.whatsappClicks + 1 };
@@ -416,9 +397,12 @@ export default function App() {
 
   const handleSharePage = useCallback(
     (customPost?: NewsPost) => {
+      const base = getPublicBaseUrl(snapshot.config.publicDomainUrl);
       const shareUrl = customPost
-        ? `${window.location.origin}/noticia/${customPost.slug}`
-        : window.location.href;
+        ? `${base}/noticia/${customPost.slug}`
+        : snapshot.config.publicDomainUrl
+          ? `${base}${window.location.pathname}`
+          : window.location.href;
       const shareTitle = customPost
         ? customPost.title
         : `${snapshot.config.brandTitle} · ${snapshot.config.brandSubtitle}`;
@@ -432,7 +416,12 @@ export default function App() {
         notify('Enlace copiado al portapapeles.', 'ok');
       }
     },
-    [snapshot.config.brandTitle, snapshot.config.brandSubtitle, notify]
+    [
+      snapshot.config.brandTitle,
+      snapshot.config.brandSubtitle,
+      snapshot.config.publicDomainUrl,
+      notify,
+    ]
   );
 
   const filteredGallery = useMemo(
@@ -476,16 +465,6 @@ export default function App() {
           navigateTo(slug ? `/noticia/${slug}` : '/noticias')
         }
         onNotify={notify}
-      />
-
-      <AdvertiseModal
-        isOpen={adModalOpen}
-        onClose={() => setAdModalOpen(false)}
-        plans={snapshot.adPlans}
-        analytics={analytics}
-        whatsappNumber={snapshot.config.whatsappNumber}
-        initialPlacement={adModalPlacement}
-        onSubmitInquiry={handleNewInquiry}
       />
 
       <NgoAidModal
@@ -572,7 +551,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 right-5 z-[60] max-w-sm px-4 py-3 rounded-xl border shadow-xl flex items-center gap-3 text-sm font-semibold ${
+          className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-[60] sm:max-w-sm px-4 py-3 rounded-xl border shadow-xl flex items-center gap-3 text-sm font-semibold ${
             toast.tone === 'error'
               ? 'bg-rose-950 border-rose-700 text-rose-100'
               : toast.tone === 'info'
@@ -590,21 +569,16 @@ export default function App() {
   // --- Dedicated News Reader View (/noticias or /noticia/:slug) ---
   if (route.view === 'news-archive' || route.view === 'news-article') {
     return (
-      <div
-        className={`font-preset-${snapshot.config.fontPreset || 'barlow'} font-preset-scope`}
-      >
+      <div className={fontClasses}>
         <NewsReaderPage
           posts={snapshot.news}
           activeSlug={route.view === 'news-article' ? route.slug : null}
           onNavigateHome={() => navigateTo('/')}
           onSelectSlug={(slug) => navigateTo(`/noticia/${slug}`)}
           onSharePost={(post) => handleSharePage(post)}
-          ads={snapshot.ads}
-          onAdImpression={handleAdImpression}
-          onAdClick={handleAdClick}
-          onOpenAdvertise={(placement) => {
-            setAdModalPlacement(placement);
-            setAdModalOpen(true);
+          onOpenNgoAid={() => {
+            setNgoModalMode('donacion');
+            setNgoModalOpen(true);
           }}
         />
         {renderOverlays()}
@@ -614,16 +588,13 @@ export default function App() {
 
   // --- Main Portal View ---
   return (
-    <div
-      className={`min-h-screen bg-[#050716] text-slate-100 font-preset-${
-        snapshot.config.fontPreset || 'barlow'
-      } font-preset-scope`}
-    >
-      {/* 3-Zone Top Bar Contract */}
+    <div className={`min-h-screen bg-[#050716] text-slate-100 ${fontClasses}`}>
+      {/* 3-Zone Top Bar Contract + Mobile Drawer */}
       <header className="sticky top-0 z-40 bg-[#050716]/95 backdrop-blur-md border-b border-[#1c254d]">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-8">
           <a
             href="#inicio"
+            onClick={() => setMobileMenuOpen(false)}
             className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white whitespace-nowrap shrink-0"
           >
             {snapshot.config.brandTitle}
@@ -666,15 +637,84 @@ export default function App() {
             </a>
           </nav>
 
-          <button
-            type="button"
-            onClick={() => handleOpenAdmin('visitas')}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#FF6B00] hover:bg-[#ff7d1f] text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Lock className="w-3.5 h-3.5" />
-            Acceso Admin
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleOpenAdmin('visitas')}
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg bg-[#FF6B00] hover:bg-[#ff7d1f] text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Acceso Admin</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="md:hidden w-9 h-9 rounded-lg bg-white/10 hover:bg-white/15 text-white flex items-center justify-center cursor-pointer"
+              aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
+
+        {/* Mobile Dropdown Menu */}
+        {mobileMenuOpen && (
+          <nav
+            aria-label="Menú móvil"
+            className="md:hidden border-t border-[#1c254d] bg-[#070b21] px-3.5 py-3 grid grid-cols-2 gap-2 text-sm font-semibold text-slate-200"
+          >
+            <a
+              href="#obras"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-3.5 py-2.5 rounded-lg bg-[#0d1435] border border-[#1d2858] hover:border-[#FF6B00]"
+            >
+              Obras Sociales
+            </a>
+            <a
+              href="#ayuda"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-3.5 py-2.5 rounded-lg bg-[#0d1435] border border-[#1d2858] hover:border-[#FF6B00]"
+            >
+              Ayuda ONG
+            </a>
+            <a
+              href="#galeria"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-3.5 py-2.5 rounded-lg bg-[#0d1435] border border-[#1d2858] hover:border-[#FF6B00]"
+            >
+              Galería
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                navigateTo('/noticias');
+              }}
+              className="text-left px-3.5 py-2.5 rounded-lg bg-[#0d1435] border border-[#1d2858] hover:border-[#FF6B00] cursor-pointer"
+            >
+              Noticias
+            </button>
+            <a
+              href="#contacto"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-3.5 py-2.5 rounded-lg bg-[#0d1435] border border-[#1d2858] hover:border-[#FF6B00]"
+            >
+              Contacto
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setNgoModalMode('donacion');
+                setNgoModalOpen(true);
+              }}
+              className="text-left px-3.5 py-2.5 rounded-lg bg-[#FF6B00] text-white cursor-pointer"
+            >
+              Donar / Voluntario
+            </button>
+          </nav>
+        )}
       </header>
 
       {/* Live Community & Sponsor Marquee */}
@@ -698,42 +738,54 @@ export default function App() {
       {/* Main Content */}
       <main id="inicio">
         {/* Hero Split Section */}
-        <section className="border-b border-[#19224a] py-12 sm:py-16 lg:py-20">
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-8 lg:gap-12 items-stretch">
-            <div className="flex flex-col justify-center space-y-6">
+        <section className="border-b border-[#19224a] py-8 sm:py-12 lg:py-20">
+          <div className="max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-6 sm:gap-8 lg:gap-12 items-stretch">
+            <div className="flex flex-col justify-center space-y-4 sm:space-y-6">
               <div>
-                <p className="text-xs sm:text-sm font-semibold text-[#00d1ff] mb-2">
-                  Movimiento Social &amp; ONG de Ayuda · {snapshot.config.bannerSmall}
+                <p className="text-[11px] sm:text-sm font-semibold text-[#00d1ff] mb-2">
+                  ONG · Ayuda Social &amp; Movimiento Político · {snapshot.config.bannerSmall}
                 </p>
-                <h1 className="font-display text-5xl sm:text-6xl lg:text-[4.25rem] font-black text-white leading-[0.94] text-balance">
+                <h1 className="font-display text-[2.45rem] sm:text-5xl md:text-6xl lg:text-[4.25rem] font-black text-white leading-[0.96] text-balance">
                   {snapshot.config.heroTitle1}{' '}
                   <span className="text-[#FF6B00]">{snapshot.config.heroTitle2}</span>
                 </h1>
               </div>
 
-              <p className="text-base sm:text-lg text-slate-300 max-w-[60ch] leading-relaxed">
+              <p className="text-[15px] sm:text-lg text-slate-300 max-w-[60ch] leading-relaxed">
                 {snapshot.config.heroLead}
               </p>
 
-              <p className="font-display text-xl sm:text-2xl font-extrabold text-[#00d1ff]">
+              <p className="font-display text-lg sm:text-2xl font-extrabold text-[#00d1ff]">
                 {snapshot.config.heroPunch}
               </p>
 
               <p className="text-xs sm:text-sm text-slate-400 font-medium">
-                Movimiento Perelló Contigo · ONG sin fines de lucro · Deporte Juvenil · Jornadas Médicas · Voluntariado
+                Movimiento Perelló Contigo · Ramón Peña (Perelló) · ONG sin fines de lucro · Deporte Juvenil · Jornadas Médicas · Voluntariado
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     setNgoModalMode('donacion');
                     setNgoModalOpen(true);
                   }}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#FF6B00] hover:bg-[#ff7d1f] text-white font-semibold text-sm transition-colors whitespace-nowrap cursor-pointer"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 rounded-xl bg-[#FF6B00] hover:bg-[#ff7d1f] text-white font-semibold text-sm transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <HeartHandshake className="w-4 h-4" />
                   Donar o ser Voluntario
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNgoModalMode('voluntariado');
+                    setNgoModalOpen(true);
+                  }}
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-sm transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <Users className="w-4 h-4 text-[#00d1ff]" />
+                  Unirme al Movimiento
                 </button>
 
                 <a
@@ -741,28 +793,16 @@ export default function App() {
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={trackWhatsappClick}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-colors whitespace-nowrap"
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-colors whitespace-nowrap"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  Escribir por WhatsApp
+                  WhatsApp
                 </a>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setAdModalPlacement(undefined);
-                    setAdModalOpen(true);
-                  }}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-sm transition-colors whitespace-nowrap cursor-pointer"
-                >
-                  <Megaphone className="w-4 h-4 text-[#00d1ff]" />
-                  Anúnciate aquí
-                </button>
-
-                <button
-                  type="button"
                   onClick={() => handleSharePage()}
-                  className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 font-semibold text-sm transition-colors whitespace-nowrap cursor-pointer"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 font-semibold text-sm transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <Share2 className="w-4 h-4" />
                   Compartir
@@ -770,23 +810,23 @@ export default function App() {
               </div>
             </div>
 
-            <div className="relative rounded-2xl overflow-hidden border border-[#243266] bg-[#0b1029] min-h-[340px] lg:min-h-[460px]">
+            <div className="relative rounded-2xl overflow-hidden border border-[#243266] bg-[#0b1029] aspect-[4/4.1] sm:aspect-[16/10] lg:aspect-auto lg:min-h-[460px]">
               <ResilientImage
                 src={snapshot.config.portraitUrl}
                 alt="Ramón Peña Perelló · Fundación FUCDECPASA"
                 fallbackLabel="Ramón Peña Perelló · Perelló Contigo"
                 className="w-full h-full object-cover object-top"
               />
-              <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#050716] via-[#050716]/80 to-transparent pointer-events-none" />
-              <div className="absolute bottom-4 left-4 right-4 bg-[#070b1f]/95 border border-[#FF6B00]/60 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
-                <div>
-                  <span className="text-[11px] font-semibold text-slate-400 block">
+              <div className="absolute inset-x-0 bottom-0 h-40 sm:h-44 bg-gradient-to-t from-[#050716] via-[#050716]/80 to-transparent pointer-events-none" />
+              <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 bg-[#070b1f]/95 border border-[#FF6B00]/60 rounded-xl px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[11px] font-semibold text-slate-400 block truncate">
                     Línea Directa Oficial · ONG
                   </span>
                   <a
                     href={telHref}
                     onClick={trackPhoneClick}
-                    className="font-mono-num text-xl sm:text-2xl font-bold text-[#FF6B00]"
+                    className="font-mono-num text-lg sm:text-2xl font-bold text-[#FF6B00]"
                   >
                     {snapshot.config.phoneDisplay}
                   </a>
@@ -794,7 +834,7 @@ export default function App() {
                 <a
                   href={telHref}
                   onClick={trackPhoneClick}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#FF6B00] hover:bg-[#ff7d1f] text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg bg-[#FF6B00] hover:bg-[#ff7d1f] text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0"
                 >
                   <Phone className="w-3.5 h-3.5" />
                   Llamar
@@ -804,61 +844,61 @@ export default function App() {
           </div>
 
           {/* 4-Column NGO Impact & Real Visitor Counter Strip */}
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-8 mt-10">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-[#0b1029] border border-[#1d2754] rounded-xl p-5">
-                <p className="text-xs text-slate-400">Impacto social directo</p>
-                <div className="font-mono-num text-3xl font-bold text-white mt-1">
+          <div className="max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8 mt-7 sm:mt-10">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="card-surface bg-[#0b1029] border border-[#1d2754] rounded-xl p-3.5 sm:p-5">
+                <p className="text-[11px] sm:text-xs text-slate-400">Impacto social directo</p>
+                <div className="font-mono-num text-2xl sm:text-3xl font-bold text-white mt-1">
                   1,450+
                 </div>
-                <p className="text-xs text-slate-300 mt-1">
+                <p className="text-[11px] sm:text-xs text-slate-300 mt-1">
                   Familias asistidas con alimentos y canastillas
                 </p>
               </div>
 
-              <div className="bg-[#0b1029] border border-[#1d2754] rounded-xl p-5">
-                <p className="text-xs text-slate-400">Salud y comunidad</p>
-                <div className="font-mono-num text-3xl font-bold text-[#00d1ff] mt-1">
+              <div className="card-surface bg-[#0b1029] border border-[#1d2754] rounded-xl p-3.5 sm:p-5">
+                <p className="text-[11px] sm:text-xs text-slate-400">Salud y comunidad</p>
+                <div className="font-mono-num text-2xl sm:text-3xl font-bold text-[#00d1ff] mt-1">
                   68
                 </div>
-                <p className="text-xs text-slate-300 mt-1">
+                <p className="text-[11px] sm:text-xs text-slate-300 mt-1">
                   Operativos médicos, fumigación y jornadas en barrios
                 </p>
               </div>
 
-              <div className="bg-[#0b1029] border border-[#1d2754] rounded-xl p-5">
-                <p className="text-xs text-slate-400">Deporte y pequeñas ligas</p>
-                <div className="font-mono-num text-3xl font-bold text-[#FF6B00] mt-1">
+              <div className="card-surface bg-[#0b1029] border border-[#1d2754] rounded-xl p-3.5 sm:p-5">
+                <p className="text-[11px] sm:text-xs text-slate-400">Deporte y pequeñas ligas</p>
+                <div className="font-mono-num text-2xl sm:text-3xl font-bold text-[#FF6B00] mt-1">
                   420+
                 </div>
-                <p className="text-xs text-slate-300 mt-1">
+                <p className="text-[11px] sm:text-xs text-slate-300 mt-1">
                   Jóvenes equipados con uniformes y torneos
                 </p>
               </div>
 
               {snapshot.config.showPublicVisitorCounter ? (
-                <div className="bg-[#0b1029] border border-[#24356e] rounded-xl p-5">
-                  <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
-                      <Eye className="w-3.5 h-3.5" />
-                      Contador de Visitas
+                <div className="card-surface bg-[#0b1029] border border-[#24356e] rounded-xl p-3.5 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] sm:text-xs text-slate-400">
+                    <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
+                      <Eye className="w-3.5 h-3.5 shrink-0" />
+                      Visitas
                     </span>
                     <span className="font-mono-num">{activeUsersCount} en línea</span>
                   </div>
-                  <div className="font-mono-num text-3xl font-bold text-white mt-1">
+                  <div className="font-mono-num text-2xl sm:text-3xl font-bold text-white mt-1">
                     {analytics.totalVisits.toLocaleString('es-DO')}
                   </div>
-                  <p className="text-xs text-slate-300 mt-1 font-mono-num">
-                    Visitas hoy: {analytics.todayVisits.toLocaleString('es-DO')}
+                  <p className="text-[11px] sm:text-xs text-slate-300 mt-1 font-mono-num">
+                    Hoy: {analytics.todayVisits.toLocaleString('es-DO')}
                   </p>
                 </div>
               ) : (
-                <div className="bg-[#0b1029] border border-[#1d2754] rounded-xl p-5">
-                  <p className="text-xs text-slate-400">Cobertura permanente</p>
-                  <div className="font-display text-2xl font-extrabold text-white mt-1">
+                <div className="card-surface bg-[#0b1029] border border-[#1d2754] rounded-xl p-3.5 sm:p-5">
+                  <p className="text-[11px] sm:text-xs text-slate-400">Cobertura permanente</p>
+                  <div className="font-display text-xl sm:text-2xl font-extrabold text-white mt-1">
                     Santo Domingo D.N.
                   </div>
-                  <p className="text-xs text-slate-300 mt-1">
+                  <p className="text-[11px] sm:text-xs text-slate-300 mt-1">
                     La Puya · La Agustina · Hoyo del Chulín
                   </p>
                 </div>
@@ -867,37 +907,23 @@ export default function App() {
           </div>
         </section>
 
-        {/* Ad Slot 1: Header Leaderboard */}
-        <section aria-label="Anuncio patrocinado principal" className="py-6">
-          <AdSlot
-            placement="header_leaderboard"
-            ads={snapshot.ads}
-            onImpression={handleAdImpression}
-            onClickAd={handleAdClick}
-            onOpenAdvertise={(placement) => {
-              setAdModalPlacement(placement);
-              setAdModalOpen(true);
-            }}
-          />
-        </section>
-
         {/* Section: Obras Sociales de la ONG */}
-        <section id="obras" className="py-16 border-t border-[#172047]">
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
-            <div className="max-w-2xl mb-10">
+        <section id="obras" className="py-10 sm:py-14 lg:py-16 border-t border-[#172047]">
+          <div className="max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8">
+            <div className="max-w-2xl mb-7 sm:mb-10">
               <p className="text-xs font-semibold text-[#00d1ff] mb-2">
                 Programas Activos de Asistencia
               </p>
-              <h2 className="font-display text-4xl sm:text-5xl font-black text-white text-balance">
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-white text-balance">
                 Lo que hace la{' '}
                 <span className="text-[#FF6B00]">Fundación FUCDECPASA</span>
               </h2>
-              <p className="text-slate-300 mt-3 text-base sm:text-lg">
+              <p className="text-slate-300 mt-2.5 text-sm sm:text-lg">
                 Obra social entregada con manos limpias y presencia continua en los sectores más vulnerables de la capital.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
               {[
                 {
                   num: '01.',
@@ -932,12 +958,12 @@ export default function App() {
               ].map((obra) => (
                 <div
                   key={obra.num}
-                  className="bg-[#0b1029] border border-[#1d2754] hover:border-[#FF6B00]/60 rounded-2xl p-6 transition-colors"
+                  className="card-surface bg-[#0b1029] border border-[#1d2754] hover:border-[#FF6B00]/60 rounded-2xl p-5 sm:p-6 transition-colors"
                 >
-                  <p className="font-mono-num text-xs font-bold text-[#FF6B00] mb-2">
+                  <p className="font-mono-num text-xs font-bold text-[#FF6B00] mb-1.5 sm:mb-2">
                     {obra.num}
                   </p>
-                  <h3 className="font-display text-2xl font-extrabold text-white mb-2">
+                  <h3 className="font-display text-xl sm:text-2xl font-extrabold text-white mb-2">
                     {obra.title}
                   </h3>
                   <p className="text-sm text-slate-300 leading-relaxed">{obra.desc}</p>
@@ -947,22 +973,22 @@ export default function App() {
           </div>
         </section>
 
-        {/* Section: Cómo Ayudar (ONG Donaciones, Voluntariado & Patrocinio Empresarial) */}
+        {/* Section: Cómo Ayudar (ONG Donaciones, Voluntariado & Movimiento) */}
         <section
           id="ayuda"
-          className="py-16 bg-[#070b21] border-t border-b border-[#1a244f]"
+          className="py-10 sm:py-14 lg:py-16 bg-[#070b21] border-t border-b border-[#1a244f]"
         >
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+          <div className="max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 sm:gap-6 mb-7 sm:mb-10">
               <div className="max-w-2xl">
                 <p className="text-xs font-semibold text-[#FF6B00] mb-2">
                   Movimiento Solidario &amp; ONG FUCDECPASA
                 </p>
-                <h2 className="font-display text-4xl sm:text-5xl font-black text-white text-balance">
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-white text-balance">
                   Únete al movimiento de ayuda comunitaria
                 </h2>
-                <p className="text-slate-300 mt-3 text-base">
-                  Cada aporte económico, donación en especie, voluntariado o pauta publicitaria impulsa este movimiento social y se convierte en alimentos, medicinas y deporte para los barrios.
+                <p className="text-slate-300 mt-2.5 text-sm sm:text-base">
+                  Cada aporte solidario, donación en especie y mano voluntaria fortalece el movimiento social y político de Ramón Peña (Perelló), convirtiéndose en alimentos, medicinas y deporte para los barrios.
                 </p>
               </div>
               <button
@@ -971,15 +997,15 @@ export default function App() {
                   setNgoModalMode('donacion');
                   setNgoModalOpen(true);
                 }}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#FF6B00] hover:bg-[#ff7d1f] text-white text-sm font-semibold self-start cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#FF6B00] hover:bg-[#ff7d1f] text-white text-sm font-semibold self-start cursor-pointer"
               >
                 <HeartHandshake className="w-4 h-4" />
                 Canalizar Ayuda Ahora
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="bg-[#0b112d] border border-[#202c60] rounded-2xl p-6 flex flex-col justify-between gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+              <div className="card-surface bg-[#0b112d] border border-[#202c60] rounded-2xl p-6 flex flex-col justify-between gap-5">
                 <div>
                   <HeartHandshake className="w-7 h-7 text-[#FF6B00] mb-3" />
                   <h3 className="font-display text-2xl font-extrabold text-white mb-2">
@@ -1001,7 +1027,7 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="bg-[#0b112d] border border-[#202c60] rounded-2xl p-6 flex flex-col justify-between gap-5">
+              <div className="card-surface bg-[#0b112d] border border-[#202c60] rounded-2xl p-6 flex flex-col justify-between gap-5">
                 <div>
                   <Users className="w-7 h-7 text-[#00d1ff] mb-3" />
                   <h3 className="font-display text-2xl font-extrabold text-white mb-2">
@@ -1023,61 +1049,47 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="bg-[#0b112d] border border-[#202c60] rounded-2xl p-6 flex flex-col justify-between gap-5">
+              <div className="card-surface md:col-span-2 lg:col-span-1 bg-[#0b112d] border border-[#202c60] rounded-2xl p-6 flex flex-col justify-between gap-5">
                 <div>
-                  <Megaphone className="w-7 h-7 text-amber-400 mb-3" />
+                  <Users className="w-7 h-7 text-amber-400 mb-3" />
                   <h3 className="font-display text-2xl font-extrabold text-white mb-2">
-                    Patrocinio &amp; Anuncios
+                    Movimiento Perelló Contigo
                   </h3>
                   <p className="text-sm text-slate-300 leading-relaxed">
-                    Promociona tu supermercado, farmacia, ferretería o marca en nuestros espacios publicitarios y financia las obras sociales.
+                    Intégrate a los equipos territoriales, juntas de vecinos y acción política comunitaria junto a Ramón Peña (Perelló).
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => {
-                    setAdModalPlacement(undefined);
-                    setAdModalOpen(true);
+                    setNgoModalMode('voluntariado');
+                    setNgoModalOpen(true);
                   }}
                   className="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-sm font-semibold cursor-pointer"
                 >
-                  Ver Planes Publicitarios
+                  Sumarme al Movimiento
                 </button>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Ad Slot 2: Mid Banner */}
-        <section aria-label="Anuncio panorámico intermedio" className="py-6">
-          <AdSlot
-            placement="mid_banner"
-            ads={snapshot.ads}
-            onImpression={handleAdImpression}
-            onClickAd={handleAdClick}
-            onOpenAdvertise={(placement) => {
-              setAdModalPlacement(placement);
-              setAdModalOpen(true);
-            }}
-          />
-        </section>
-
         {/* Section: Frentes Permanentes */}
-        <section id="ejes" className="py-16 border-t border-[#172047]">
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
-            <div className="max-w-2xl mb-10">
+        <section id="ejes" className="py-10 sm:py-14 lg:py-16 border-t border-[#172047]">
+          <div className="max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8">
+            <div className="max-w-2xl mb-7 sm:mb-10">
               <p className="text-xs font-semibold text-[#00d1ff] mb-2">
                 Presencia Territorial
               </p>
-              <h2 className="font-display text-4xl sm:text-5xl font-black text-white">
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-white">
                 Dónde trabaja <span className="text-[#00d1ff]">FUCDECPASA</span>
               </h2>
-              <p className="text-slate-300 mt-2">
+              <p className="text-slate-300 mt-2 text-sm sm:text-base">
                 Cuatro frentes permanentes de acción en Santo Domingo.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
               {[
                 {
                   title: 'Deporte',
@@ -1102,7 +1114,7 @@ export default function App() {
               ].map((frente) => (
                 <div
                   key={frente.title}
-                  className="bg-[#0b1029] border border-[#1d2754] rounded-2xl overflow-hidden"
+                  className="card-surface bg-[#0b1029] border border-[#1d2754] rounded-2xl overflow-hidden"
                 >
                   <div className="aspect-[16/10] bg-[#060919]">
                     <ResilientImage
@@ -1112,8 +1124,8 @@ export default function App() {
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="p-5">
-                    <h3 className="font-display text-2xl font-extrabold text-white mb-1">
+                  <div className="p-4 sm:p-5">
+                    <h3 className="font-display text-xl sm:text-2xl font-extrabold text-white mb-1">
                       {frente.title}
                     </h3>
                     <p className="text-sm text-slate-300">{frente.desc}</p>
@@ -1127,15 +1139,15 @@ export default function App() {
         {/* Section: Galería de Obras en Acción */}
         <section
           id="galeria"
-          className="py-16 bg-[#070b21] border-t border-b border-[#1a244f]"
+          className="py-10 sm:py-14 lg:py-16 bg-[#070b21] border-t border-b border-[#1a244f]"
         >
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
-            <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+          <div className="max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-6 sm:mb-8">
               <div>
-                <h2 className="font-display text-4xl sm:text-5xl font-black text-white">
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-white">
                   Obras en <span className="text-[#FF6B00]">Acción</span>
                 </h2>
-                <p className="text-slate-300 mt-1">
+                <p className="text-slate-300 mt-1 text-sm sm:text-base">
                   Toca cualquier fotografía para ampliarla. Evidencia real en el terreno.
                 </p>
               </div>
@@ -1149,7 +1161,7 @@ export default function App() {
               </button>
             </div>
 
-            <div className="flex flex-wrap gap-2 mb-7">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 mb-5 sm:mb-7">
               {(
                 [
                   { id: 'todo', label: 'Todo' },
@@ -1163,7 +1175,7 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setGalleryFilter(tab.id)}
-                  className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                  className={`px-4 py-2 min-h-[40px] rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     galleryFilter === tab.id
                       ? 'bg-[#FF6B00] text-white'
                       : 'bg-[#0e1536] border border-[#222f66] text-slate-300 hover:text-white'
@@ -1174,7 +1186,7 @@ export default function App() {
               ))}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
               {filteredGallery.map((item) => (
                 <button
                   key={item.id}
@@ -1182,7 +1194,7 @@ export default function App() {
                   onClick={() =>
                     setLightboxItem({ src: item.imageUrl, caption: item.title })
                   }
-                  className="group relative aspect-[4/3] rounded-2xl overflow-hidden border border-[#1f2c61] bg-[#0b1029] text-left cursor-pointer"
+                  className="group relative aspect-[4/3] rounded-xl sm:rounded-2xl overflow-hidden border border-[#1f2c61] bg-[#0b1029] text-left cursor-pointer"
                 >
                   <ResilientImage
                     src={item.imageUrl}
@@ -1190,8 +1202,8 @@ export default function App() {
                     fallbackLabel={item.title}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
-                  <div className="absolute inset-x-0 bottom-0 p-4 pt-12 bg-gradient-to-t from-[#050716] via-[#050716]/75 to-transparent">
-                    <p className="text-xs sm:text-sm font-semibold text-white line-clamp-2">
+                  <div className="absolute inset-x-0 bottom-0 p-2.5 sm:p-4 pt-10 sm:pt-12 bg-gradient-to-t from-[#050716] via-[#050716]/75 to-transparent">
+                    <p className="text-[11px] sm:text-sm font-semibold text-white line-clamp-2 leading-snug">
                       {item.title}
                     </p>
                   </div>
@@ -1201,15 +1213,15 @@ export default function App() {
           </div>
         </section>
 
-        {/* Section: Videos & Medios + Infeed Sponsor Card */}
-        <section id="videos" className="py-16">
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-8 space-y-10">
+        {/* Section: Videos & Medios */}
+        <section id="videos" className="py-10 sm:py-14 lg:py-16">
+          <div className="max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8 space-y-7 sm:space-y-10">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h2 className="font-display text-4xl sm:text-5xl font-black text-white">
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-white">
                   Medios &amp; Videos <span className="text-[#00d1ff]">Destacados</span>
                 </h2>
-                <p className="text-slate-300 mt-1">
+                <p className="text-slate-300 mt-1 text-sm sm:text-base">
                   Entrevistas y coberturas de FUCDECPASA y Ramón Peña Perelló.
                 </p>
               </div>
@@ -1223,7 +1235,7 @@ export default function App() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               {snapshot.videos.map((video) => (
                 <button
                   key={video.id}
@@ -1255,33 +1267,21 @@ export default function App() {
             </div>
           </div>
 
-          <div className="mt-8">
-            <AdSlot
-              placement="infeed_card"
-              ads={snapshot.ads}
-              onImpression={handleAdImpression}
-              onClickAd={handleAdClick}
-              onOpenAdvertise={(placement) => {
-                setAdModalPlacement(placement);
-                setAdModalOpen(true);
-              }}
-            />
-          </div>
         </section>
 
         {/* Section: Blog Noticias (Hidden from homepage if blogInvisibleMode is enabled) */}
         {!snapshot.config.blogInvisibleMode && (
           <section
             id="noticias"
-            className="py-16 bg-[#070b21] border-t border-b border-[#1a244f]"
+            className="py-10 sm:py-14 lg:py-16 bg-[#070b21] border-t border-b border-[#1a244f]"
           >
-            <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
-              <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+            <div className="max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8">
+              <div className="flex flex-wrap items-end justify-between gap-4 mb-6 sm:mb-8">
                 <div>
                   <p className="text-xs font-semibold text-[#00d1ff] mb-1">
                     Crónicas &amp; Jornadas
                   </p>
-                  <h2 className="font-display text-4xl sm:text-5xl font-black text-white">
+                  <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-white">
                     Noticias de la <span className="text-[#FF6B00]">Fundación</span>
                   </h2>
                 </div>
@@ -1294,7 +1294,7 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                 {publishedNews.slice(0, 3).map((post) => (
                   <article
                     key={post.id}
@@ -1341,22 +1341,22 @@ export default function App() {
         )}
 
         {/* Section: Contacto & Solicitud Comunitaria */}
-        <section id="contacto" className="py-16 border-t border-[#FF6B00]/40 bg-[#040613]">
-          <div className="max-w-[1200px] mx-auto px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-2 gap-10 items-start">
-            <div className="space-y-6">
+        <section id="contacto" className="py-10 sm:py-14 lg:py-16 border-t border-[#FF6B00]/40 bg-[#040613]">
+          <div className="max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-7 sm:gap-10 items-start">
+            <div className="space-y-5 sm:space-y-6">
               <div>
-                <h2 className="font-display text-4xl sm:text-5xl font-black text-white">
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-black text-white">
                   Hablemos con <span className="text-[#FF6B00]">FUCDECPASA</span>
                 </h2>
-                <p className="text-slate-300 mt-3 text-base sm:text-lg leading-relaxed">
-                  ¿Necesitas apoyo comunitario en tu sector, quieres coordinar una jornada médica o deportiva, o deseas anunciar tu negocio? Contáctanos hoy mismo.
+                <p className="text-slate-300 mt-2.5 text-sm sm:text-lg leading-relaxed">
+                  ¿Necesitas apoyo comunitario en tu sector, quieres coordinar una jornada médica o deportiva, o deseas integrarte al movimiento político y social Perelló Contigo? Contáctanos hoy mismo.
                 </p>
               </div>
 
               <div className="space-y-3">
-                <div className="bg-[#0b1029] border border-[#1d2754] rounded-xl p-4 flex items-center gap-4">
+                <div className="card-surface bg-[#0b1029] border border-[#1d2754] rounded-xl p-4 flex items-center gap-4">
                   <Phone className="w-5 h-5 text-[#FF6B00] shrink-0" />
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-xs text-slate-400 block">Teléfono Oficial</span>
                     <a
                       href={telHref}
@@ -1368,9 +1368,9 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="bg-[#0b1029] border border-[#1d2754] rounded-xl p-4 flex items-center gap-4">
+                <div className="card-surface bg-[#0b1029] border border-[#1d2754] rounded-xl p-4 flex items-center gap-4">
                   <MapPin className="w-5 h-5 text-[#00d1ff] shrink-0" />
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-xs text-slate-400 block">Zona de Cobertura</span>
                     <span className="text-sm font-semibold text-white">
                       {snapshot.config.coverageZone}
@@ -1378,24 +1378,24 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="bg-[#0b1029] border border-[#1d2754] rounded-xl p-4 flex items-center gap-4">
+                <div className="card-surface bg-[#0b1029] border border-[#1d2754] rounded-xl p-4 flex items-center gap-4">
                   <Mail className="w-5 h-5 text-emerald-400 shrink-0" />
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-xs text-slate-400 block">Correo Institucional</span>
-                    <span className="text-sm font-semibold text-white">
+                    <span className="text-sm font-semibold text-white break-all">
                       {snapshot.config.emailContact}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-col sm:flex-row flex-wrap gap-3">
                 <a
                   href={whatsappHref}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={trackWhatsappClick}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"
                 >
                   <MessageCircle className="w-4 h-4" />
                   Escribir por WhatsApp
@@ -1403,23 +1403,23 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    setAdModalPlacement(undefined);
-                    setAdModalOpen(true);
+                    setNgoModalMode('voluntariado');
+                    setNgoModalOpen(true);
                   }}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm font-semibold cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-sm font-semibold cursor-pointer"
                 >
-                  <Megaphone className="w-4 h-4 text-[#FF6B00]" />
-                  Espacios Publicitarios
+                  <Users className="w-4 h-4 text-[#FF6B00]" />
+                  Unirme como Voluntario
                 </button>
               </div>
             </div>
 
             <form
               onSubmit={handleContactSubmit}
-              className="bg-[#0b1029] border border-[#1e2956] rounded-2xl p-6 sm:p-8 space-y-4"
+              className="card-surface bg-[#0b1029] border border-[#1e2956] rounded-2xl p-4 sm:p-6 lg:p-8 space-y-4"
             >
               <div>
-                <h3 className="font-display text-3xl font-extrabold text-white">
+                <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
                   Envía tu Solicitud
                 </h3>
                 <p className="text-xs text-slate-400 mt-1">
@@ -1479,7 +1479,7 @@ export default function App() {
                 <option>Quiero donar o apoyar a FUCDECPASA</option>
                 <option>Apoyo para torneo o club deportivo</option>
                 <option>Invitación a una jornada barrial</option>
-                <option>Publicidad y patrocinio comercial</option>
+                <option>Quiero integrarme al Movimiento Perelló Contigo</option>
                 <option>Prensa o medios</option>
               </select>
 
@@ -1503,77 +1503,69 @@ export default function App() {
           </div>
         </section>
 
-        {/* Ad Slot 4: Footer Sponsor */}
-        <section aria-label="Patrocinador oficial" className="py-6 bg-[#030510]">
-          <AdSlot
-            placement="footer_sponsor"
-            ads={snapshot.ads}
-            onImpression={handleAdImpression}
-            onClickAd={handleAdClick}
-            onOpenAdvertise={(placement) => {
-              setAdModalPlacement(placement);
-              setAdModalOpen(true);
-            }}
-          />
-        </section>
       </main>
 
       {/* Quiet Editorial Footer */}
       <footer className="bg-[#02030a] border-t border-[#161e42] py-8">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-          <div className="flex flex-wrap items-center gap-3">
-            <span>© 2026 Fundación FUCDECPASA · Ramón Peña Perelló</span>
-            {snapshot.config.showPublicVisitorCounter && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono-num text-slate-300">
-                  Visitas: {analytics.totalVisits.toLocaleString('es-DO')}
-                </span>
-              </>
-            )}
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-8 space-y-4">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+            <div className="flex flex-wrap items-center gap-3">
+              <span>© 2026 Fundación FUCDECPASA · Ramón Peña Perelló</span>
+              {snapshot.config.showPublicVisitorCounter && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-num text-slate-300">
+                    Visitas: {analytics.totalVisits.toLocaleString('es-DO')}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={() => navigateTo('/noticias')}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                Noticias
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNgoModalMode('donacion');
+                  setNgoModalOpen(true);
+                }}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                Donar
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenAdmin('visitas')}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                Panel Admin
+              </button>
+              <a
+                href="#inicio"
+                className="inline-flex items-center gap-1 text-[#FF6B00] hover:underline"
+              >
+                Subir
+                <ArrowUp className="w-3.5 h-3.5" />
+              </a>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              onClick={() => navigateTo('/noticias')}
-              className="hover:text-white transition-colors cursor-pointer"
-            >
-              Noticias
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setNgoModalMode('donacion');
-                setNgoModalOpen(true);
-              }}
-              className="hover:text-white transition-colors cursor-pointer"
-            >
-              Donar
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAdModalPlacement(undefined);
-                setAdModalOpen(true);
-              }}
-              className="hover:text-white transition-colors cursor-pointer"
-            >
-              Anúnciate
-            </button>
-            <button
-              type="button"
-              onClick={() => handleOpenAdmin('visitas')}
-              className="hover:text-white transition-colors cursor-pointer"
-            >
-              Panel Admin
-            </button>
+          <div className="pt-3 border-t border-[#111838] flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
+            <span>
+              Créditos de Desarrollo y Gestión:{' '}
+              <strong className="text-slate-300 font-semibold">MANAGEMENT TECH GEO</strong>
+            </span>
             <a
-              href="#inicio"
-              className="inline-flex items-center gap-1 text-[#FF6B00] hover:underline"
+              href="tel:+18493906535"
+              className="font-mono-num text-slate-300 hover:text-[#00d1ff] transition-colors"
             >
-              Subir
-              <ArrowUp className="w-3.5 h-3.5" />
+              Tel. / Soporte: 849-390-6535
             </a>
           </div>
         </div>

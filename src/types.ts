@@ -1,9 +1,3 @@
-export type AdPlacement =
-  | 'header_leaderboard'
-  | 'mid_banner'
-  | 'infeed_card'
-  | 'footer_sponsor';
-
 export type FontPreset =
   | 'barlow'
   | 'oswald'
@@ -11,37 +5,25 @@ export type FontPreset =
   | 'playfair'
   | 'outfit';
 
-export type FontScale = 'compact' | 'normal' | 'large';
+export type FontFamilyOption =
+  | 'barlow'
+  | 'oswald'
+  | 'bricolage'
+  | 'playfair'
+  | 'outfit'
+  | 'montserrat'
+  | 'poppins'
+  | 'jakarta'
+  | 'dmsans'
+  | 'publicsans'
+  | 'manrope'
+  | 'sourceserif';
 
-export interface AdCampaign {
-  id: string;
-  sponsorName: string;
-  title: string;
-  description: string;
-  ctaText: string;
-  targetUrl: string;
-  imageUrl: string;
-  placement: AdPlacement;
-  active: boolean;
-  startDate: string;
-  endDate: string;
-  impressions: number;
-  clicks: number;
-  priority: number;
-  fontPreset?: FontPreset;
-}
+export type FontWeightMode = 'normal' | 'bold' | 'black';
 
-export interface AdPlan {
-  id: string;
-  name: string;
-  audience: string;
-  priceLabel: string;
-  billingPeriod: string;
-  dimensions: string;
-  features: string[];
-  active: boolean;
-  highlighted: boolean;
-}
+export type CardRadiusStyle = 'rounded' | 'soft' | 'sharp';
+
+export type FontScale = 'compact' | 'normal' | 'large' | 'xlarge';
 
 export type GalleryCategory = 'deporte' | 'comunidad' | 'medios' | 'mas';
 
@@ -87,8 +69,7 @@ export interface ContactMessage {
   telefono?: string;
   motivo: string;
   mensaje: string;
-  tipo: 'comunitario' | 'publicidad' | 'voluntariado' | 'donacion';
-  planInteres?: string;
+  tipo: 'comunitario' | 'voluntariado' | 'donacion' | 'movimiento';
   leido: boolean;
   fecha: string;
 }
@@ -116,13 +97,18 @@ export interface SiteConfig {
   adminPassword: string;
   fontPreset: FontPreset;
   fontScale: FontScale;
+  headingFont?: FontFamilyOption;
+  bodyFont?: FontFamilyOption;
+  cardFont?: FontFamilyOption;
+  fontWeightMode?: FontWeightMode;
+  cardStyle?: CardRadiusStyle;
+  publicDomainUrl?: string;
   lastSavedAt?: string;
 }
 
 export interface DailyVisitPoint {
   date: string;
   visits: number;
-  adClicks: number;
 }
 
 export interface AnalyticsState {
@@ -132,16 +118,12 @@ export interface AnalyticsState {
   uniqueVisitors: number;
   whatsappClicks: number;
   phoneClicks: number;
-  adImpressions: number;
-  adClicks: number;
   sectionViews: Record<string, number>;
   dailyHistory: DailyVisitPoint[];
 }
 
 export interface CmsSnapshot {
   config: SiteConfig;
-  ads: AdCampaign[];
-  adPlans: AdPlan[];
   gallery: GalleryItem[];
   videos: VideoItem[];
   news: NewsPost[];

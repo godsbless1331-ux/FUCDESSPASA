@@ -19,6 +19,7 @@ const CAUSAS_DONACION = [
 ];
 
 const AREAS_VOLUNTARIADO = [
+  'Coordinación barrial · Movimiento Perelló Contigo',
   'Médico / Enfermería / Salud Preventiva',
   'Entrenador o árbitro deportivo juvenil',
   'Logística de entregas y jornadas comunitarias',
@@ -80,32 +81,32 @@ export const NgoAidModal: React.FC<NgoAidModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Apoya a la Fundación FUCDECPASA"
     >
-      <div className="bg-[#090e26] border border-[#233064] rounded-2xl w-full max-w-2xl my-8 overflow-hidden shadow-2xl">
-        <div className="flex items-center justify-between px-6 py-5 border-b border-[#1d2753] bg-[#06091b]">
-          <div>
-            <p className="text-xs font-medium text-[#00d1ff]">
+      <div className="bg-[#090e26] border border-[#233064] rounded-t-2xl sm:rounded-2xl w-full max-w-2xl sm:my-8 overflow-hidden shadow-2xl">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 sm:py-5 border-b border-[#1d2753] bg-[#06091b]">
+          <div className="min-w-0 pr-2">
+            <p className="text-[11px] sm:text-xs font-medium text-[#00d1ff]">
               Organización Sin Fines de Lucro · Fundación FUCDECPASA
             </p>
-            <h2 className="font-display text-3xl font-extrabold text-white mt-0.5">
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-white mt-0.5 leading-tight">
               Súmate a la ayuda comunitaria
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-10 h-10 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
+            className="w-10 h-10 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
             aria-label="Cerrar"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+        <div className="p-4 sm:p-6 space-y-4 sm:space-y-5 max-h-[84dvh] sm:max-h-[82vh] overflow-y-auto">
           {/* Mode Switcher */}
           <div className="grid grid-cols-2 gap-2 p-1 bg-[#050817] border border-[#1d2754] rounded-xl">
             <button

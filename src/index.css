@@ -5,11 +5,15 @@
     color-scheme: dark;
     --font-display: 'Barlow Condensed', Impact, sans-serif;
     --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-card: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-scale: 16px;
+    --heading-weight: 800;
   }
 
   html {
     font-size: var(--font-scale);
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5.5rem;
   }
 
   body {
@@ -17,6 +21,15 @@
     background-color: #050716;
     color: #f1f5f9;
     overflow-x: hidden;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
   }
 
   h1, h2, h3, .font-display {
@@ -30,30 +43,94 @@
   }
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .font-preset-scope input,
+  .font-preset-scope select,
+  .font-preset-scope textarea {
+    font-size: 16px;
+  }
+}
+
+/* Presets rápidos */
 .font-preset-barlow {
   --font-display: 'Barlow Condensed', Impact, sans-serif;
   --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-card: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 
 .font-preset-oswald {
   --font-display: 'Oswald', Impact, sans-serif;
   --font-body: 'Public Sans', system-ui, sans-serif;
+  --font-card: 'Public Sans', system-ui, sans-serif;
 }
 
 .font-preset-bricolage {
   --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
   --font-body: 'DM Sans', system-ui, sans-serif;
+  --font-card: 'DM Sans', system-ui, sans-serif;
 }
 
 .font-preset-playfair {
   --font-display: 'Playfair Display', Georgia, serif;
   --font-body: 'Source Serif 4', Georgia, serif;
+  --font-card: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 
 .font-preset-outfit {
   --font-display: 'Outfit', system-ui, sans-serif;
   --font-body: 'Manrope', system-ui, sans-serif;
+  --font-card: 'Poppins', system-ui, sans-serif;
 }
+
+/* Tipografía individual para Títulos */
+.heading-font-barlow { --font-display: 'Barlow Condensed', Impact, sans-serif; }
+.heading-font-oswald { --font-display: 'Oswald', Impact, sans-serif; }
+.heading-font-bricolage { --font-display: 'Bricolage Grotesque', system-ui, sans-serif; }
+.heading-font-playfair { --font-display: 'Playfair Display', Georgia, serif; }
+.heading-font-outfit { --font-display: 'Outfit', system-ui, sans-serif; }
+.heading-font-montserrat { --font-display: 'Montserrat', system-ui, sans-serif; }
+.heading-font-poppins { --font-display: 'Poppins', system-ui, sans-serif; }
+.heading-font-jakarta { --font-display: 'Plus Jakarta Sans', system-ui, sans-serif; }
+.heading-font-dmsans { --font-display: 'DM Sans', system-ui, sans-serif; }
+.heading-font-publicsans { --font-display: 'Public Sans', system-ui, sans-serif; }
+.heading-font-manrope { --font-display: 'Manrope', system-ui, sans-serif; }
+.heading-font-sourceserif { --font-display: 'Source Serif 4', Georgia, serif; }
+
+/* Tipografía individual para Textos generales */
+.body-font-barlow { --font-body: 'Barlow Condensed', Impact, sans-serif; }
+.body-font-oswald { --font-body: 'Oswald', Impact, sans-serif; }
+.body-font-bricolage { --font-body: 'Bricolage Grotesque', system-ui, sans-serif; }
+.body-font-playfair { --font-body: 'Playfair Display', Georgia, serif; }
+.body-font-outfit { --font-body: 'Outfit', system-ui, sans-serif; }
+.body-font-montserrat { --font-body: 'Montserrat', system-ui, sans-serif; }
+.body-font-poppins { --font-body: 'Poppins', system-ui, sans-serif; }
+.body-font-jakarta { --font-body: 'Plus Jakarta Sans', system-ui, sans-serif; }
+.body-font-dmsans { --font-body: 'DM Sans', system-ui, sans-serif; }
+.body-font-publicsans { --font-body: 'Public Sans', system-ui, sans-serif; }
+.body-font-manrope { --font-body: 'Manrope', system-ui, sans-serif; }
+.body-font-sourceserif { --font-body: 'Source Serif 4', Georgia, serif; }
+
+/* Tipografía individual para Casillas, Tarjetas, Botones y Formularios */
+.card-font-barlow { --font-card: 'Barlow Condensed', Impact, sans-serif; }
+.card-font-oswald { --font-card: 'Oswald', Impact, sans-serif; }
+.card-font-bricolage { --font-card: 'Bricolage Grotesque', system-ui, sans-serif; }
+.card-font-playfair { --font-card: 'Playfair Display', Georgia, serif; }
+.card-font-outfit { --font-card: 'Outfit', system-ui, sans-serif; }
+.card-font-montserrat { --font-card: 'Montserrat', system-ui, sans-serif; }
+.card-font-poppins { --font-card: 'Poppins', system-ui, sans-serif; }
+.card-font-jakarta { --font-card: 'Plus Jakarta Sans', system-ui, sans-serif; }
+.card-font-dmsans { --font-card: 'DM Sans', system-ui, sans-serif; }
+.card-font-publicsans { --font-card: 'Public Sans', system-ui, sans-serif; }
+.card-font-manrope { --font-card: 'Manrope', system-ui, sans-serif; }
+.card-font-sourceserif { --font-card: 'Source Serif 4', Georgia, serif; }
 
 .font-preset-scope {
   font-family: var(--font-body);
@@ -65,18 +142,50 @@
 .font-preset-scope h4,
 .font-preset-scope .font-display {
   font-family: var(--font-display);
+  font-weight: var(--heading-weight);
 }
 
-.font-scale-compact {
-  --font-scale: 15px;
+/* Casillas, botones, inputs y tarjetas usan --font-card */
+.font-preset-scope input,
+.font-preset-scope select,
+.font-preset-scope textarea,
+.font-preset-scope button,
+.font-preset-scope .card-surface,
+.font-preset-scope .card-surface p,
+.font-preset-scope .card-surface span,
+.font-preset-scope .card-surface a {
+  font-family: var(--font-card);
 }
 
-.font-scale-normal {
-  --font-scale: 16px;
+.font-preset-scope .card-surface h3,
+.font-preset-scope .card-surface h4 {
+  font-family: var(--font-display);
 }
 
-.font-scale-large {
-  --font-scale: 17.5px;
+/* Escalas de lectura */
+.font-scale-compact { --font-scale: 15px; }
+.font-scale-normal { --font-scale: 16px; }
+.font-scale-large { --font-scale: 17.5px; }
+.font-scale-xlarge { --font-scale: 19px; }
+
+/* Grosor de títulos */
+.font-weight-normal { --heading-weight: 700; }
+.font-weight-bold { --heading-weight: 800; }
+.font-weight-black { --heading-weight: 900; }
+
+/* Estilo de casillas / tarjetas */
+.card-style-sharp .card-surface,
+.card-style-sharp input,
+.card-style-sharp select,
+.card-style-sharp textarea {
+  border-radius: 4px !important;
+}
+
+.card-style-soft .card-surface,
+.card-style-soft input,
+.card-style-soft select,
+.card-style-soft textarea {
+  border-radius: 22px !important;
 }
 
 @keyframes marquee-scroll {

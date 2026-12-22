@@ -41,6 +41,27 @@ export function slugify(text: string): string {
     .slice(0, 80) || `noticia-${Date.now()}`;
 }
 
+export function getPublicBaseUrl(customDomain?: string): string {
+  const cleaned = customDomain?.trim().replace(/\/+$/, '');
+  if (cleaned) {
+    return cleaned.startsWith('http') ? cleaned : `https://${cleaned}`;
+  }
+  return window.location.origin;
+}
+
+export function formatShortDisplayUrl(path: string, customDomain?: string): string {
+  const cleaned = customDomain?.trim().replace(/\/+$/, '');
+  if (cleaned) {
+    const shortHost = cleaned.replace(/^https?:\/\//i, '');
+    return `${shortHost}${path}`;
+  }
+  const host = window.location.hostname;
+  if (host.includes('ai.studio') || host.includes('run.app')) {
+    return path;
+  }
+  return `${host}${path}`;
+}
+
 export function extractYoutubeId(input: string): string {
   const trimmed = input.trim();
   if (!trimmed) return '';
@@ -68,13 +89,12 @@ export function loadCmsSnapshot(): CmsSnapshot {
       config: {
         ...DEFAULT_CMS_SNAPSHOT.config,
         ...(parsed.config || {}),
+        publicDomainUrl:
+          parsed.config?.publicDomainUrl?.trim() ||
+          DEFAULT_CMS_SNAPSHOT.config.publicDomainUrl,
         // Ensure admin password stays at least default if empty
         adminPassword: parsed.config?.adminPassword || '20262026',
       },
-      ads: Array.isArray(parsed.ads) ? parsed.ads : DEFAULT_CMS_SNAPSHOT.ads,
-      adPlans: Array.isArray(parsed.adPlans)
-        ? parsed.adPlans
-        : DEFAULT_CMS_SNAPSHOT.adPlans,
       gallery: Array.isArray(parsed.gallery)
         ? parsed.gallery
         : DEFAULT_CMS_SNAPSHOT.gallery,
@@ -123,7 +143,7 @@ export function loadAnalytics(): AnalyticsState {
     if (parsed.todayDate !== today) {
       const nextHistory = [...(parsed.dailyHistory || [])];
       if (!nextHistory.some((p) => p.date === today)) {
-        nextHistory.push({ date: today, visits: 0, adClicks: 0 });
+        nextHistory.push({ date: today, visits: 0 });
       }
       return {
         ...parsed,
@@ -173,7 +193,7 @@ export async function recordVisitOnce(
         visits: history[todayIdx].visits + 1,
       };
     } else {
-      history.push({ date: today, visits: 1, adClicks: 0 });
+      history.push({ date: today, visits: 1 });
     }
 
     nextState = {
@@ -261,10 +281,8 @@ export async function pushMessageToSupabase(
         nombre: msg.nombre,
         sector: msg.sector,
         email: msg.email,
-        motivo: `${msg.tipo === 'publicidad' ? '[PUBLICIDAD] ' : ''}${msg.motivo}`,
-        mensaje: msg.planInteres
-          ? `Plan: ${msg.planInteres} | Tel: ${msg.telefono || 'N/A'} | ${msg.mensaje}`
-          : msg.mensaje,
+        motivo: msg.motivo,
+        mensaje: msg.telefono ? `Tel: ${msg.telefono} | ${msg.mensaje}` : msg.mensaje,
       },
     ]);
     return { synced: !error };

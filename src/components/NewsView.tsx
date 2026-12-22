@@ -1,7 +1,6 @@
 import React from 'react';
-import { ArrowLeft, ExternalLink, Share2 } from 'lucide-react';
-import { AdCampaign, AdPlacement, NewsPost } from '../types';
-import { AdSlot } from './AdSlot';
+import { ArrowLeft, ExternalLink, HeartHandshake, Share2 } from 'lucide-react';
+import { NewsPost } from '../types';
 import { ResilientImage } from './ResilientImage';
 
 interface NewsReaderProps {
@@ -10,10 +9,7 @@ interface NewsReaderProps {
   onNavigateHome: () => void;
   onSelectSlug: (slug: string) => void;
   onSharePost: (post: NewsPost) => void;
-  ads: AdCampaign[];
-  onAdImpression: (id: string) => void;
-  onAdClick: (id: string) => void;
-  onOpenAdvertise: (placement?: AdPlacement) => void;
+  onOpenNgoAid: () => void;
 }
 
 export const NewsReaderPage: React.FC<NewsReaderProps> = ({
@@ -22,10 +18,7 @@ export const NewsReaderPage: React.FC<NewsReaderProps> = ({
   onNavigateHome,
   onSelectSlug,
   onSharePost,
-  ads,
-  onAdImpression,
-  onAdClick,
-  onOpenAdvertise,
+  onOpenNgoAid,
 }) => {
   const published = posts.filter((p) => p.status === 'published');
   const activePost = activeSlug
@@ -52,28 +45,20 @@ export const NewsReaderPage: React.FC<NewsReaderProps> = ({
         </div>
       </div>
 
-      <AdSlot
-        placement="header_leaderboard"
-        ads={ads}
-        onImpression={onAdImpression}
-        onClickAd={onAdClick}
-        onOpenAdvertise={onOpenAdvertise}
-      />
-
-      <main className="max-w-[1100px] mx-auto px-4 sm:px-8 pt-6">
+      <main className="max-w-[1100px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 sm:pt-8">
         {!activePost ? (
-          <div className="bg-[#0c122d] border border-[#1e2956] rounded-2xl p-10 text-center">
-            <h1 className="font-display text-4xl font-extrabold text-white">
+          <div className="card-surface bg-[#0c122d] border border-[#1e2956] rounded-2xl p-6 sm:p-10 text-center">
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-white">
               Aún no hay noticias publicadas
             </h1>
-            <p className="text-slate-400 mt-2">
+            <p className="text-slate-400 mt-2 text-sm sm:text-base">
               Publica una nota desde el Panel de Control en la pestaña Blog Noticias.
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-8 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6 sm:gap-8 items-start">
             <article
-              className={`bg-[#0b1029] border border-[#1d2754] rounded-2xl overflow-hidden ${
+              className={`card-surface bg-[#0b1029] border border-[#1d2754] rounded-2xl overflow-hidden ${
                 activePost.fontPreset
                   ? `font-preset-${activePost.fontPreset} font-preset-scope`
                   : ''
@@ -90,7 +75,7 @@ export const NewsReaderPage: React.FC<NewsReaderProps> = ({
                 </div>
               )}
 
-              <div className="p-6 sm:p-8 space-y-5">
+              <div className="p-4 sm:p-6 lg:p-8 space-y-4 sm:space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
                     {activePost.breaking && (
@@ -108,18 +93,18 @@ export const NewsReaderPage: React.FC<NewsReaderProps> = ({
                   <button
                     type="button"
                     onClick={() => onSharePost(activePost)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-white transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-white transition-colors cursor-pointer"
                   >
                     <Share2 className="w-3.5 h-3.5" />
                     Compartir noticia
                   </button>
                 </div>
 
-                <h1 className="font-display text-3xl sm:text-5xl font-black text-white leading-[0.98] text-balance">
+                <h1 className="font-display text-2xl sm:text-4xl lg:text-5xl font-black text-white leading-[1.02] text-balance">
                   {activePost.title}
                 </h1>
 
-                <p className="text-base sm:text-lg text-slate-200 font-medium leading-relaxed border-b border-[#1c2650] pb-5">
+                <p className="text-sm sm:text-lg text-slate-200 font-medium leading-relaxed border-b border-[#1c2650] pb-4 sm:pb-5">
                   {activePost.summary}
                 </p>
 
@@ -143,9 +128,9 @@ export const NewsReaderPage: React.FC<NewsReaderProps> = ({
               </div>
             </article>
 
-            {/* Sidebar: More news & Ad slot */}
+            {/* Sidebar: More news & ONG Movement Callout */}
             <aside className="space-y-6">
-              <div className="bg-[#0b1029] border border-[#1d2754] rounded-2xl p-5">
+              <div className="card-surface bg-[#0b1029] border border-[#1d2754] rounded-2xl p-5">
                 <h2 className="font-display text-2xl font-extrabold text-white mb-4">
                   Más noticias recientes
                 </h2>
@@ -174,26 +159,39 @@ export const NewsReaderPage: React.FC<NewsReaderProps> = ({
                 )}
               </div>
 
-              <div className="bg-[#0c122e] border border-[#222f66] rounded-2xl p-5 space-y-3">
-                <p className="text-xs font-semibold text-[#00d1ff]">Espacio comercial</p>
+              <div className="card-surface bg-[#0c122e] border border-[#222f66] rounded-2xl p-5 space-y-3">
+                <p className="text-xs font-semibold text-[#00d1ff]">
+                  ONG &amp; Movimiento Perelló Contigo
+                </p>
                 <h3 className="font-display text-2xl font-extrabold text-white">
-                  Anuncia tu marca dentro de las noticias
+                  Únete a las jornadas de ayuda en tu barrio
                 </h3>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Conecta con lectores reales de Santo Domingo en cada jornada informativa.
+                  Apoya la labor social de Ramón Peña (Perelló) y Fundación FUCDECPASA con donaciones solidarias o integrándote como voluntario comunitario.
                 </p>
                 <button
                   type="button"
-                  onClick={() => onOpenAdvertise('infeed_card')}
-                  className="w-full py-2.5 px-4 rounded-lg bg-[#FF6B00] hover:bg-[#ff7d1f] text-white text-xs font-semibold transition-colors cursor-pointer"
+                  onClick={onOpenNgoAid}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#FF6B00] hover:bg-[#ff7d1f] text-white text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  Solicitar espacio
+                  <HeartHandshake className="w-4 h-4" />
+                  Donar o ser Voluntario
                 </button>
               </div>
             </aside>
           </div>
         )}
       </main>
+
+      <footer className="max-w-[1100px] mx-auto px-4 sm:px-8 mt-14 pt-6 border-t border-[#161e42] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <span>© 2026 Fundación FUCDECPASA · Movimiento Perelló Contigo</span>
+        <span>
+          Créditos: <strong className="text-slate-300">MANAGEMENT TECH GEO</strong> ·{' '}
+          <a href="tel:+18493906535" className="font-mono-num text-slate-300 hover:text-[#00d1ff]">
+            849-390-6535
+          </a>
+        </span>
+      </footer>
     </div>
   );
 };

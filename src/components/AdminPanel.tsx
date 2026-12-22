@@ -13,12 +13,10 @@ import {
   Inbox,
   Lock,
   LogOut,
-  Megaphone,
   Plus,
   RotateCcw,
   Save,
   Search,
-  Settings,
   Share2,
   Sliders,
   Trash2,
@@ -26,21 +24,23 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { DEFAULT_CMS_SNAPSHOT, FONT_PRESETS } from '../data/defaults';
+import { DEFAULT_CMS_SNAPSHOT, FONT_FAMILY_OPTIONS, FONT_PRESETS } from '../data/defaults';
 import {
-  AdCampaign,
-  AdPlacement,
-  AdPlan,
   AnalyticsState,
+  CardRadiusStyle,
   CmsSnapshot,
+  FontFamilyOption,
   FontPreset,
   FontScale,
+  FontWeightMode,
   GalleryCategory,
   NewsPost,
 } from '../types';
 import {
   compressImageFile,
   extractYoutubeId,
+  formatShortDisplayUrl,
+  getPublicBaseUrl,
   slugify,
   syncCmsToSupabase,
 } from '../utils/storage';
@@ -48,9 +48,8 @@ import { ResilientImage } from './ResilientImage';
 
 export type AdminTabId =
   | 'general'
+  | 'tipografia'
   | 'visitas'
-  | 'publicidad'
-  | 'planes'
   | 'galeria'
   | 'noticias'
   | 'mensajes';
@@ -70,13 +69,6 @@ interface AdminPanelProps {
   onNavigateNews: (slug: string | null) => void;
   onNotify: (msg: string, tone?: 'ok' | 'error' | 'info') => void;
 }
-
-const PLACEMENT_OPTIONS: { value: AdPlacement; label: string }[] = [
-  { value: 'header_leaderboard', label: 'Banner Superior (Portada)' },
-  { value: 'mid_banner', label: 'Banner Panorámico Intermedio' },
-  { value: 'infeed_card', label: 'Tarjeta Patrocinada (Videos/Noticias)' },
-  { value: 'footer_sponsor', label: 'Patrocinador Pie de Página' },
-];
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   isOpen,
@@ -108,16 +100,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   }, [isOpen, initialTab]);
 
   // --- Local form states for quick additions ---
-  // New Ad
-  const [newAdSponsor, setNewAdSponsor] = useState('');
-  const [newAdTitle, setNewAdTitle] = useState('');
-  const [newAdDesc, setNewAdDesc] = useState('');
-  const [newAdCta, setNewAdCta] = useState('Contactar ahora');
-  const [newAdUrl, setNewAdUrl] = useState('');
-  const [newAdPlacement, setNewAdPlacement] = useState<AdPlacement>('header_leaderboard');
-  const [newAdImage, setNewAdImage] = useState('');
-  const [newAdFont, setNewAdFont] = useState<FontPreset | ''>('');
-
   // New Gallery Photo
   const [newPhotoTitle, setNewPhotoTitle] = useState('');
   const [newPhotoCat, setNewPhotoCat] = useState<GalleryCategory>('comunidad');
@@ -128,17 +110,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [newVideoDesc, setNewVideoDesc] = useState('');
   const [newVideoUrl, setNewVideoUrl] = useState('');
 
-  // New Plan
-  const [newPlanName, setNewPlanName] = useState('');
-  const [newPlanPrice, setNewPlanPrice] = useState('RD$ 2,500');
-  const [newPlanAudience, setNewPlanAudience] = useState('');
-  const [newPlanDims, setNewPlanDims] = useState('');
-  const [newPlanFeatures, setNewPlanFeatures] = useState('');
-
   // News Search & Filter
   const [newsSearch, setNewsSearch] = useState('');
   const [messageFilter, setMessageFilter] = useState<
-    'todos' | 'comunitario' | 'donacion' | 'voluntariado' | 'publicidad'
+    'todos' | 'comunitario' | 'donacion' | 'voluntariado' | 'movimiento'
   >('todos');
 
   const unreadMessages = useMemo(
@@ -146,13 +121,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     [snapshot.messages]
   );
 
-  const totalAdImpressions = useMemo(
-    () => snapshot.ads.reduce((acc, ad) => acc + ad.impressions, 0),
-    [snapshot.ads]
-  );
-  const totalAdClicks = useMemo(
-    () => snapshot.ads.reduce((acc, ad) => acc + ad.clicks, 0),
-    [snapshot.ads]
+  const totalNewsViews = useMemo(
+    () => snapshot.news.reduce((acc, post) => acc + post.views, 0),
+    [snapshot.news]
   );
 
   if (!isOpen) return null;
@@ -255,41 +226,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
-  const handleAddAd = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newAdSponsor.trim() || !newAdTitle.trim()) {
-      onNotify('Completa al menos el patrocinador y el titular del anuncio.', 'error');
-      return;
-    }
-    const newAd: AdCampaign = {
-      id: `ad-${Date.now()}`,
-      sponsorName: newAdSponsor.trim(),
-      title: newAdTitle.trim(),
-      description: newAdDesc.trim(),
-      ctaText: newAdCta.trim() || 'Ver promoción',
-      targetUrl: newAdUrl.trim() || `https://wa.me/${snapshot.config.whatsappNumber}`,
-      imageUrl: newAdImage.trim() || '/src/assets/images/ad_banner_supermercado_1796705380295.jpg',
-      placement: newAdPlacement,
-      active: true,
-      startDate: new Date().toISOString().slice(0, 10),
-      endDate: '2027-12-31',
-      impressions: 0,
-      clicks: 0,
-      priority: 1,
-      fontPreset: newAdFont || undefined,
-    };
-    onUpdateSnapshot(
-      { ...snapshot, ads: [newAd, ...snapshot.ads] },
-      'Anuncio publicitario publicado.'
-    );
-    setNewAdSponsor('');
-    setNewAdTitle('');
-    setNewAdDesc('');
-    setNewAdUrl('');
-    setNewAdImage('');
-    setNewAdFont('');
-  };
-
   const handleAddPhoto = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPhotoUrl.trim()) {
@@ -342,33 +278,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setNewVideoTitle('');
     setNewVideoDesc('');
     setNewVideoUrl('');
-  };
-
-  const handleAddPlan = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newPlanName.trim() || !newPlanPrice.trim()) return;
-    const plan: AdPlan = {
-      id: `plan-${Date.now()}`,
-      name: newPlanName.trim(),
-      audience: newPlanAudience.trim() || 'Para negocios y patrocinadores',
-      priceLabel: newPlanPrice.trim(),
-      billingPeriod: 'por mes',
-      dimensions: newPlanDims.trim() || 'Espacio destacado en el portal',
-      features: newPlanFeatures
-        .split('\n')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      active: true,
-      highlighted: false,
-    };
-    onUpdateSnapshot(
-      { ...snapshot, adPlans: [...snapshot.adPlans, plan] },
-      'Plan publicitario creado.'
-    );
-    setNewPlanName('');
-    setNewPlanAudience('');
-    setNewPlanDims('');
-    setNewPlanFeatures('');
   };
 
   const handleCreateTodayNews = () => {
@@ -476,9 +385,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const tabs: { id: AdminTabId; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: 'general', label: 'General & Teléfonos', icon: <Sliders className="w-4 h-4" /> },
+    { id: 'tipografia', label: 'Tipografía & Casillas', icon: <Type className="w-4 h-4" /> },
     { id: 'visitas', label: 'Visitas & Contador', icon: <BarChart3 className="w-4 h-4" /> },
-    { id: 'publicidad', label: 'Publicidad & Anuncios', icon: <Megaphone className="w-4 h-4" /> },
-    { id: 'planes', label: 'Planes & Tarifas', icon: <Settings className="w-4 h-4" /> },
     { id: 'galeria', label: 'Galería & Videos', icon: <ImageIcon className="w-4 h-4" /> },
     { id: 'noticias', label: 'Blog Noticias', icon: <BookOpen className="w-4 h-4" /> },
     {
@@ -501,28 +409,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-0 sm:p-3 lg:p-5"
       role="dialog"
       aria-modal="true"
       aria-label="Panel de Control Total"
     >
-      <div className="bg-[#080d22] border border-[#243266] rounded-2xl w-full max-w-[1260px] h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+      <div className="bg-[#080d22] border border-[#243266] rounded-none sm:rounded-2xl w-full max-w-[1260px] h-[100dvh] sm:h-[94vh] flex flex-col overflow-hidden shadow-2xl">
         {/* Top Header Bar (inspired directly by screenshot) */}
-        <div className="px-5 py-4 bg-[#060919] border-b border-[#1c2652] flex flex-wrap items-center justify-between gap-4">
+        <div className="px-3.5 sm:px-5 py-3 sm:py-4 bg-[#060919] border-b border-[#1c2652] flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
-            <h2 className="font-display text-2xl sm:text-3xl font-black text-white leading-none">
+            <h2 className="font-display text-xl sm:text-3xl font-black text-white leading-none">
               Panel de Control Total · FUCDECPASA
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              Sube imágenes optimizadas desde tu PC, gestiona anuncios publicitarios, contador de visitas y noticias diarias.
+            <p className="text-[11px] sm:text-xs text-slate-400 mt-1 line-clamp-2 sm:line-clamp-none">
+              Sube imágenes optimizadas desde tu PC, personaliza la tipografía, controla el contador de visitas y publica noticias de la ONG y movimiento.
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
             <button
               type="button"
               onClick={handleSaveAndSync}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer"
             >
               <Save className="w-4 h-4" />
               Guardar Cambios
@@ -530,7 +438,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <button
               type="button"
               onClick={onLogout}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               Salir
@@ -547,7 +455,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
 
         {/* Clean Status Bar (Never shows false cloud errors) */}
-        <div className="px-5 py-2 bg-[#0b112c] border-b border-[#1a244d] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="px-3.5 sm:px-5 py-2 bg-[#0b112c] border-b border-[#1a244d] flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs">
           <span className="text-slate-300">
             {syncStatus === 'syncing'
               ? 'Guardando y sincronizando cambios...'
@@ -563,7 +471,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
 
         {/* Horizontal Tab Bar */}
-        <div className="px-5 py-3 bg-[#070b1e] border-b border-[#1b244e] flex items-center gap-2 overflow-x-auto">
+        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 bg-[#070b1e] border-b border-[#1b244e] flex items-center gap-2 overflow-x-auto no-scrollbar">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -571,7 +479,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'bg-[#0284c7] text-white'
                     : 'bg-[#10183c] text-slate-300 hover:bg-[#16204f] hover:text-white border border-[#222f63]'
@@ -590,7 +498,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
 
         {/* Main Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 lg:p-6 space-y-5 sm:space-y-6">
           {/* TAB 1: GENERAL & TELÉFONOS */}
           {activeTab === 'general' && (
             <div className="space-y-6">
@@ -690,72 +598,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     />
                   </label>
 
-                  {/* Selector de Tipografía de Letras */}
-                  <div className="pt-3 border-t border-[#1e2a5b] space-y-3">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-[#00d1ff]">
-                      <Type className="w-4 h-4" />
-                      Tipografía de Letras del Portal
+                  {/* Acceso rápido a Tipografía & Casillas */}
+                  <div className="pt-3 border-t border-[#1e2a5b] flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold text-[#00d1ff] flex items-center gap-1.5">
+                        <Type className="w-4 h-4" />
+                        Tipografía del Portal y Casillas
+                      </p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Personaliza letras de títulos, textos generales, casillas, botones y formularios.
+                      </p>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <label className="text-xs text-slate-300 block">
-                        Estilo de Letra (Títulos y Textos)
-                        <select
-                          value={snapshot.config.fontPreset || 'barlow'}
-                          onChange={(e) =>
-                            onUpdateSnapshot({
-                              ...snapshot,
-                              config: {
-                                ...snapshot.config,
-                                fontPreset: e.target.value as FontPreset,
-                              },
-                            })
-                          }
-                          className="mt-1 w-full px-3 py-2 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
-                        >
-                          {Object.values(FONT_PRESETS).map((preset) => (
-                            <option key={preset.id} value={preset.id}>
-                              {preset.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="text-xs text-slate-300 block">
-                        Tamaño Base de Lectura
-                        <select
-                          value={snapshot.config.fontScale || 'normal'}
-                          onChange={(e) =>
-                            onUpdateSnapshot({
-                              ...snapshot,
-                              config: {
-                                ...snapshot.config,
-                                fontScale: e.target.value as FontScale,
-                              },
-                            })
-                          }
-                          className="mt-1 w-full px-3 py-2 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
-                        >
-                          <option value="compact">Compacta (15px)</option>
-                          <option value="normal">Estándar (16px)</option>
-                          <option value="large">Grande / Accesible (17.5px)</option>
-                        </select>
-                      </label>
-                    </div>
-
-                    <div
-                      className={`p-3.5 rounded-xl bg-[#050817] border border-[#243266] font-preset-${
-                        snapshot.config.fontPreset || 'barlow'
-                      } font-preset-scope`}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('tipografia')}
+                      className="px-3.5 py-2 rounded-lg bg-[#0284c7] hover:bg-[#0ea5e9] text-white text-xs font-semibold cursor-pointer shrink-0"
                     >
-                      <p className="text-[11px] text-slate-400 mb-1">
-                        Vista previa en vivo ({FONT_PRESETS[snapshot.config.fontPreset || 'barlow'].description})
-                      </p>
-                      <h4 className="font-display text-2xl font-extrabold text-white leading-tight">
-                        {snapshot.config.heroTitle1} {snapshot.config.heroTitle2}
-                      </h4>
-                      <p className="text-xs text-slate-300 mt-1 line-clamp-2">
-                        {snapshot.config.heroLead}
-                      </p>
-                    </div>
+                      Abrir Editor de Tipografía →
+                    </button>
                   </div>
                 </div>
 
@@ -822,6 +682,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         })
                       }
                       className="mt-1 w-full px-3 py-2 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
+                    />
+                  </label>
+
+                  <label className="text-xs text-slate-300 block">
+                    Dominio Público Corto (Opcional · Cloudflare o .com)
+                    <input
+                      type="url"
+                      value={snapshot.config.publicDomainUrl || ''}
+                      onChange={(e) =>
+                        onUpdateSnapshot({
+                          ...snapshot,
+                          config: { ...snapshot.config, publicDomainUrl: e.target.value },
+                        })
+                      }
+                      placeholder="https://movimientoperello.online"
+                      className="mt-1 w-full px-3 py-2 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white font-mono-num"
                     />
                   </label>
 
@@ -911,6 +787,300 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
           )}
 
+          {/* TAB 1B: TIPOGRAFÍA & CASILLAS */}
+          {activeTab === 'tipografia' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h3 className="font-display text-3xl font-extrabold text-white">
+                    Tipografía General, Casillas y Diseño de Letra
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Cambia la letra de toda la página, los títulos, los textos dentro de las casillas, formularios y botones al instante.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateSnapshot(
+                      {
+                        ...snapshot,
+                        config: {
+                          ...snapshot.config,
+                          fontPreset: 'barlow',
+                          headingFont: 'barlow',
+                          bodyFont: 'jakarta',
+                          cardFont: 'jakarta',
+                          fontScale: 'normal',
+                          fontWeightMode: 'bold',
+                          cardStyle: 'rounded',
+                        },
+                      },
+                      'Tipografía restablecida al estilo predeterminado.'
+                    )
+                  }
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-white cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Restablecer Tipografía
+                </button>
+              </div>
+
+              {/* Quick 1-click Presets */}
+              <div className="bg-[#0d1435] border border-[#1f2c61] rounded-2xl p-5 space-y-3">
+                <h4 className="font-display text-xl font-bold text-white">
+                  Estilos Rápidos (1 Clic)
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  {Object.values(FONT_PRESETS).map((preset) => {
+                    const isSelected = (snapshot.config.fontPreset || 'barlow') === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() =>
+                          onUpdateSnapshot(
+                            {
+                              ...snapshot,
+                              config: {
+                                ...snapshot.config,
+                                fontPreset: preset.id,
+                                headingFont: preset.headingId,
+                                bodyFont: preset.bodyId,
+                                cardFont: preset.cardId,
+                              },
+                            },
+                            `Estilo "${preset.label}" aplicado.`
+                          )
+                        }
+                        className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer font-preset-${preset.id} font-preset-scope ${
+                          isSelected
+                            ? 'bg-[#121e4f] border-[#FF6B00]'
+                            : 'bg-[#070b1e] border-[#223068] hover:border-slate-400'
+                        }`}
+                      >
+                        <p className="text-[11px] font-semibold text-[#00d1ff]">
+                          {isSelected ? 'ACTIVO' : 'APLICAR'}
+                        </p>
+                        <div className="font-display text-xl font-extrabold text-white mt-0.5 leading-tight">
+                          {preset.label.split(' (')[0]}
+                        </div>
+                        <p className="text-[11px] text-slate-300 mt-1 line-clamp-2">
+                          {preset.description}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Independent Granular Controls */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-[#0d1435] border border-[#1f2c61] rounded-2xl p-5 space-y-4">
+                  <h4 className="font-display text-2xl font-bold text-white">
+                    Letras por Área de la Página
+                  </h4>
+
+                  <label className="text-xs text-slate-300 block">
+                    Letra de Títulos y Encabezados (Portada y Secciones)
+                    <select
+                      value={
+                        snapshot.config.headingFont ||
+                        FONT_PRESETS[snapshot.config.fontPreset || 'barlow'].headingId
+                      }
+                      onChange={(e) =>
+                        onUpdateSnapshot({
+                          ...snapshot,
+                          config: {
+                            ...snapshot.config,
+                            headingFont: e.target.value as FontFamilyOption,
+                          },
+                        })
+                      }
+                      className="mt-1.5 w-full px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
+                    >
+                      {FONT_FAMILY_OPTIONS.map((font) => (
+                        <option key={font.id} value={font.id}>
+                          {font.label} · [{font.category}]
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="text-xs text-slate-300 block">
+                    Letra de Textos Generales y Párrafos
+                    <select
+                      value={
+                        snapshot.config.bodyFont ||
+                        FONT_PRESETS[snapshot.config.fontPreset || 'barlow'].bodyId
+                      }
+                      onChange={(e) =>
+                        onUpdateSnapshot({
+                          ...snapshot,
+                          config: {
+                            ...snapshot.config,
+                            bodyFont: e.target.value as FontFamilyOption,
+                          },
+                        })
+                      }
+                      className="mt-1.5 w-full px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
+                    >
+                      {FONT_FAMILY_OPTIONS.map((font) => (
+                        <option key={font.id} value={font.id}>
+                          {font.label} · [{font.category}]
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="text-xs text-slate-300 block">
+                    Letra de Casillas, Tarjetas, Formularios y Botones
+                    <select
+                      value={
+                        snapshot.config.cardFont ||
+                        FONT_PRESETS[snapshot.config.fontPreset || 'barlow'].cardId
+                      }
+                      onChange={(e) =>
+                        onUpdateSnapshot({
+                          ...snapshot,
+                          config: {
+                            ...snapshot.config,
+                            cardFont: e.target.value as FontFamilyOption,
+                          },
+                        })
+                      }
+                      className="mt-1.5 w-full px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
+                    >
+                      {FONT_FAMILY_OPTIONS.map((font) => (
+                        <option key={font.id} value={font.id}>
+                          {font.label} · [{font.category}]
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <div className="bg-[#0d1435] border border-[#1f2c61] rounded-2xl p-5 space-y-4">
+                  <h4 className="font-display text-2xl font-bold text-white">
+                    Tamaño, Grosor y Forma de Casillas
+                  </h4>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <label className="text-xs text-slate-300 block">
+                      Tamaño de Letra
+                      <select
+                        value={snapshot.config.fontScale || 'normal'}
+                        onChange={(e) =>
+                          onUpdateSnapshot({
+                            ...snapshot,
+                            config: {
+                              ...snapshot.config,
+                              fontScale: e.target.value as FontScale,
+                            },
+                          })
+                        }
+                        className="mt-1.5 w-full px-3 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
+                      >
+                        <option value="compact">Compacta (15px)</option>
+                        <option value="normal">Estándar (16px)</option>
+                        <option value="large">Grande (17.5px)</option>
+                        <option value="xlarge">Extra Grande (19px)</option>
+                      </select>
+                    </label>
+
+                    <label className="text-xs text-slate-300 block">
+                      Grosor de Títulos
+                      <select
+                        value={snapshot.config.fontWeightMode || 'bold'}
+                        onChange={(e) =>
+                          onUpdateSnapshot({
+                            ...snapshot,
+                            config: {
+                              ...snapshot.config,
+                              fontWeightMode: e.target.value as FontWeightMode,
+                            },
+                          })
+                        }
+                        className="mt-1.5 w-full px-3 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
+                      >
+                        <option value="normal">Moderado (700)</option>
+                        <option value="bold">Fuerte (800)</option>
+                        <option value="black">Extra Fuerte (900)</option>
+                      </select>
+                    </label>
+
+                    <label className="text-xs text-slate-300 block">
+                      Bordes de Casillas
+                      <select
+                        value={snapshot.config.cardStyle || 'rounded'}
+                        onChange={(e) =>
+                          onUpdateSnapshot({
+                            ...snapshot,
+                            config: {
+                              ...snapshot.config,
+                              cardStyle: e.target.value as CardRadiusStyle,
+                            },
+                          })
+                        }
+                        className="mt-1.5 w-full px-3 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
+                      >
+                        <option value="rounded">Estándar</option>
+                        <option value="soft">Muy Redondeadas</option>
+                        <option value="sharp">Rectas / Cuadradas</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  {/* Live Interactive Preview (Página + Casilla + Input + Botón) */}
+                  <div
+                    className={`p-4 rounded-2xl bg-[#050817] border border-[#243266] space-y-3 heading-font-${
+                      snapshot.config.headingFont ||
+                      FONT_PRESETS[snapshot.config.fontPreset || 'barlow'].headingId
+                    } body-font-${
+                      snapshot.config.bodyFont ||
+                      FONT_PRESETS[snapshot.config.fontPreset || 'barlow'].bodyId
+                    } card-font-${
+                      snapshot.config.cardFont ||
+                      FONT_PRESETS[snapshot.config.fontPreset || 'barlow'].cardId
+                    } font-weight-${snapshot.config.fontWeightMode || 'bold'} card-style-${
+                      snapshot.config.cardStyle || 'rounded'
+                    } font-preset-scope`}
+                  >
+                    <p className="text-[11px] font-semibold text-[#00d1ff]">
+                      Vista Previa en Vivo (Portada, Casillas y Botones)
+                    </p>
+                    <h4 className="font-display text-2xl text-white leading-tight">
+                      {snapshot.config.heroTitle1} {snapshot.config.heroTitle2}
+                    </h4>
+                    <p className="text-xs text-slate-300 line-clamp-2">
+                      {snapshot.config.heroLead}
+                    </p>
+
+                    <div className="card-surface bg-[#0c1332] border border-[#24336b] rounded-xl p-3.5 space-y-2.5">
+                      <p className="text-xs font-semibold text-white">
+                        Ejemplo de Casilla y Campo de Texto
+                      </p>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          readOnly
+                          value="Texto dentro de una casilla..."
+                          className="flex-1 px-3 py-2 rounded-lg bg-[#050817] border border-[#2b3c7c] text-xs text-slate-200"
+                        />
+                        <button
+                          type="button"
+                          className="px-4 py-2 rounded-lg bg-[#FF6B00] text-white text-xs font-semibold shrink-0"
+                        >
+                          Botón de Prueba
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* TAB 2: VISITAS & CONTADOR */}
           {activeTab === 'visitas' && (
             <div className="space-y-6">
@@ -920,7 +1090,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     Contador de Visitas y Rendimiento en Tiempo Real
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Registro real por sesión, clics en WhatsApp, lecturas de noticias y métricas publicitarias.
+                    Registro real por sesión, clics en WhatsApp y lecturas de noticias comunitarias.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -983,16 +1153,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     WA {analytics.whatsappClicks} · Tel {analytics.phoneClicks}
                   </span>
                 </div>
-                <div className="bg-[#0d1435] border border-[#1f2c61] rounded-xl p-4">
-                  <span className="text-xs text-slate-400 font-semibold">CTR Publicitario</span>
+                <div className="col-span-2 lg:col-span-1 bg-[#0d1435] border border-[#1f2c61] rounded-xl p-4">
+                  <span className="text-xs text-slate-400 font-semibold">Lecturas de Noticias</span>
                   <div className="font-mono-num text-3xl font-bold text-[#FF6B00] mt-1">
-                    {totalAdImpressions > 0
-                      ? ((totalAdClicks / totalAdImpressions) * 100).toFixed(2)
-                      : '0.00'}
-                    %
+                    {totalNewsViews.toLocaleString('es-DO')}
                   </div>
                   <span className="text-xs text-slate-400">
-                    {totalAdClicks.toLocaleString('es-DO')} clics / {totalAdImpressions.toLocaleString('es-DO')} imp.
+                    {publishedNewsCount} notas publicadas
                   </span>
                 </div>
               </div>
@@ -1056,349 +1223,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     );
                   })}
                 </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 3: PUBLICIDAD & ANUNCIOS */}
-          {activeTab === 'publicidad' && (
-            <div className="space-y-6">
-              <form
-                onSubmit={handleAddAd}
-                className="bg-[#0d1435] border border-[#1f2c61] rounded-2xl p-5 space-y-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="font-display text-2xl font-bold text-white">
-                      Crear Nuevo Anuncio Publicitario
-                    </h3>
-                    <p className="text-xs text-slate-400">
-                      Sube un arte publicitario desde tu PC o pega una URL y elige dónde aparecerá en la página.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <input
-                    type="text"
-                    required
-                    value={newAdSponsor}
-                    onChange={(e) => setNewAdSponsor(e.target.value)}
-                    placeholder="Nombre del patrocinador / comercio"
-                    className="px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
-                  />
-                  <select
-                    value={newAdPlacement}
-                    onChange={(e) => setNewAdPlacement(e.target.value as AdPlacement)}
-                    className="px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
-                  >
-                    {PLACEMENT_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    value={newAdCta}
-                    onChange={(e) => setNewAdCta(e.target.value)}
-                    placeholder="Texto del botón (Ej: Ver oferta)"
-                    className="px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    required
-                    value={newAdTitle}
-                    onChange={(e) => setNewAdTitle(e.target.value)}
-                    placeholder="Titular principal del anuncio"
-                    className="px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
-                  />
-                  <input
-                    type="url"
-                    value={newAdUrl}
-                    onChange={(e) => setNewAdUrl(e.target.value)}
-                    placeholder="Enlace destino (https://... o https://wa.me/...)"
-                    className="px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
-                  />
-                </div>
-
-                <textarea
-                  rows={2}
-                  value={newAdDesc}
-                  onChange={(e) => setNewAdDesc(e.target.value)}
-                  placeholder="Descripción breve de la promoción o servicio..."
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
-                />
-
-                <div className="flex flex-wrap items-center gap-3">
-                  <select
-                    value={newAdFont}
-                    onChange={(e) => setNewAdFont(e.target.value as FontPreset | '')}
-                    aria-label="Tipografía del anuncio"
-                    className="px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-xs sm:text-sm text-white"
-                  >
-                    <option value="">Tipografía: Igual que el portal</option>
-                    {Object.values(FONT_PRESETS).map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        Letra: {preset.label}
-                      </option>
-                    ))}
-                  </select>
-                  <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-white cursor-pointer">
-                    <Upload className="w-4 h-4" />
-                    Subir imagen del anuncio (PC)
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) =>
-                        handleUploadCompressedImage(e.target.files?.[0], (url) =>
-                          setNewAdImage(url)
-                        )
-                      }
-                    />
-                  </label>
-                  <input
-                    type="text"
-                    value={newAdImage}
-                    onChange={(e) => setNewAdImage(e.target.value)}
-                    placeholder="O pega URL de la imagen publicitaria"
-                    className="flex-1 min-w-[220px] px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
-                  />
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#FF6B00] hover:bg-[#ff7d1f] text-white text-sm font-semibold cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Publicar Anuncio
-                  </button>
-                </div>
-              </form>
-
-              <div className="space-y-3">
-                <h3 className="font-display text-2xl font-bold text-white">
-                  Campañas Publicitarias Activas y Pausadas ({snapshot.ads.length})
-                </h3>
-                {snapshot.ads.map((ad) => {
-                  const ctr =
-                    ad.impressions > 0 ? ((ad.clicks / ad.impressions) * 100).toFixed(2) : '0.00';
-                  return (
-                    <div
-                      key={ad.id}
-                      className="bg-[#0d1435] border border-[#1f2c61] rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
-                    >
-                      <div className="flex items-center gap-4 min-w-0">
-                        <div className="w-24 h-16 rounded-lg overflow-hidden shrink-0 bg-[#050817]">
-                          <ResilientImage
-                            src={ad.imageUrl}
-                            alt={ad.sponsorName}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                            <span
-                              className={`font-semibold ${
-                                ad.active ? 'text-emerald-400' : 'text-amber-400'
-                              }`}
-                            >
-                              {ad.active ? 'Activo' : 'Pausado'}
-                            </span>
-                            <span>·</span>
-                            <span>{ad.sponsorName}</span>
-                            <span>·</span>
-                            <span>
-                              {PLACEMENT_OPTIONS.find((p) => p.value === ad.placement)?.label}
-                            </span>
-                          </div>
-                          <h4 className="font-display text-xl font-bold text-white truncate">
-                            {ad.title}
-                          </h4>
-                          <div className="flex flex-wrap gap-4 text-xs text-slate-300 font-mono-num mt-1">
-                            <span>Impresiones: {ad.impressions.toLocaleString('es-DO')}</span>
-                            <span>Clics: {ad.clicks.toLocaleString('es-DO')}</span>
-                            <span className="text-[#FF6B00]">CTR: {ctr}%</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <select
-                          value={ad.fontPreset || ''}
-                          onChange={(e) =>
-                            onUpdateSnapshot({
-                              ...snapshot,
-                              ads: snapshot.ads.map((item) =>
-                                item.id === ad.id
-                                  ? {
-                                      ...item,
-                                      fontPreset: (e.target.value as FontPreset) || undefined,
-                                    }
-                                  : item
-                              ),
-                            })
-                          }
-                          aria-label={`Tipografía de ${ad.sponsorName}`}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#050817] border border-[#25336a] text-xs text-slate-200"
-                        >
-                          <option value="">Letra: General</option>
-                          {Object.values(FONT_PRESETS).map((preset) => (
-                            <option key={preset.id} value={preset.id}>
-                              {preset.label.split(' (')[0]}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateSnapshot({
-                              ...snapshot,
-                              ads: snapshot.ads.map((item) =>
-                                item.id === ad.id ? { ...item, active: !item.active } : item
-                              ),
-                            })
-                          }
-                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                            ad.active
-                              ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
-                              : 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
-                          }`}
-                        >
-                          {ad.active ? 'Pausar' : 'Activar'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateSnapshot(
-                              {
-                                ...snapshot,
-                                ads: snapshot.ads.filter((item) => item.id !== ad.id),
-                              },
-                              'Anuncio eliminado.'
-                            )
-                          }
-                          className="p-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 cursor-pointer"
-                          aria-label="Eliminar anuncio"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* TAB 4: PLANES & TARIFAS */}
-          {activeTab === 'planes' && (
-            <div className="space-y-6">
-              <form
-                onSubmit={handleAddPlan}
-                className="bg-[#0d1435] border border-[#1f2c61] rounded-2xl p-5 space-y-4"
-              >
-                <h3 className="font-display text-2xl font-bold text-white">
-                  Añadir Plan o Tarifa Publicitaria
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <input
-                    type="text"
-                    required
-                    value={newPlanName}
-                    onChange={(e) => setNewPlanName(e.target.value)}
-                    placeholder="Nombre del plan (Ej: Banner Lateral)"
-                    className="px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
-                  />
-                  <input
-                    type="text"
-                    required
-                    value={newPlanPrice}
-                    onChange={(e) => setNewPlanPrice(e.target.value)}
-                    placeholder="Precio (Ej: RD$ 2,500)"
-                    className="px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white font-mono-num"
-                  />
-                  <input
-                    type="text"
-                    value={newPlanDims}
-                    onChange={(e) => setNewPlanDims(e.target.value)}
-                    placeholder="Ubicación / formato"
-                    className="px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
-                  />
-                </div>
-                <input
-                  type="text"
-                  value={newPlanAudience}
-                  onChange={(e) => setNewPlanAudience(e.target.value)}
-                  placeholder="Público recomendado (Ej: Para colmados y farmacias del sector)"
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
-                />
-                <textarea
-                  rows={3}
-                  value={newPlanFeatures}
-                  onChange={(e) => setNewPlanFeatures(e.target.value)}
-                  placeholder="Beneficios incluidos (uno por línea)"
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#050817] border border-[#25336a] text-sm text-white"
-                />
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#FF6B00] hover:bg-[#ff7d1f] text-white text-sm font-semibold cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  Guardar Plan
-                </button>
-              </form>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {snapshot.adPlans.map((plan) => (
-                  <div
-                    key={plan.id}
-                    className="bg-[#0d1435] border border-[#1f2c61] rounded-xl p-4 space-y-3"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h4 className="font-display text-xl font-bold text-white">
-                          {plan.name}
-                        </h4>
-                        <p className="font-mono-num text-lg font-bold text-[#FF6B00]">
-                          {plan.priceLabel}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUpdateSnapshot({
-                            ...snapshot,
-                            adPlans: snapshot.adPlans.filter((p) => p.id !== plan.id),
-                          })
-                        }
-                        className="p-1.5 rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 cursor-pointer"
-                        aria-label="Eliminar plan"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <p className="text-xs text-slate-400">{plan.audience}</p>
-                    <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={plan.active}
-                        onChange={(e) =>
-                          onUpdateSnapshot({
-                            ...snapshot,
-                            adPlans: snapshot.adPlans.map((p) =>
-                              p.id === plan.id ? { ...p, active: e.target.checked } : p
-                            ),
-                          })
-                        }
-                        className="accent-[#FF6B00]"
-                      />
-                      Visible en "Anúnciate Aquí"
-                    </label>
-                  </div>
-                ))}
               </div>
             </div>
           )}
@@ -1637,19 +1461,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="bg-[#0d1435] border border-[#293569] rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold text-amber-400">
-                    ENLACE PERMANENTE DEL BLOG PARA TUS REDES SOCIALES (FACEBOOK / TIKTOK / WHATSAPP / INSTAGRAM)
+                    ENLACE CORTO DEL BLOG PARA TUS REDES SOCIALES (FACEBOOK / TIKTOK / WHATSAPP / INSTAGRAM)
                   </p>
                   <p className="font-mono-num text-sm text-white mt-0.5 break-all">
-                    {`${window.location.origin}/noticias`}
+                    {formatShortDisplayUrl('/noticias', snapshot.config.publicDomainUrl)}
                   </p>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Este enlace abre la noticia más reciente + archivo completo dentro de tu web.
+                    Este enlace abre la noticia más reciente y el archivo completo dentro de tu web.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() =>
-                    copyText(`${window.location.origin}/noticias`, 'Enlace del Blog')
+                    copyText(
+                      `${getPublicBaseUrl(snapshot.config.publicDomainUrl)}/noticias`,
+                      'Enlace del Blog'
+                    )
                   }
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm shrink-0 cursor-pointer"
                 >
@@ -1679,7 +1506,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {/* Article Editor List */}
               <div className="space-y-4">
                 {filteredNews.map((post) => {
-                  const fullUrl = `${window.location.origin}/noticia/${post.slug}`;
+                  const fullUrl = `${getPublicBaseUrl(snapshot.config.publicDomainUrl)}/noticia/${post.slug}`;
                   return (
                     <div
                       key={post.id}
@@ -1927,12 +1754,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="font-display text-2xl font-bold text-white">
-                    Solicitudes y Anunciantes ({filteredMessages.length})
+                    Solicitudes y Mensajes ({filteredMessages.length})
                   </h3>
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="flex flex-wrap bg-[#050817] p-1 rounded-lg border border-[#1f2c61]">
                       {(
-                        ['todos', 'comunitario', 'donacion', 'voluntariado', 'publicidad'] as const
+                        ['todos', 'comunitario', 'donacion', 'voluntariado', 'movimiento'] as const
                       ).map((f) => (
                         <button
                           key={f}
@@ -1975,7 +1802,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                           <span
                             className={`font-bold ${
-                              m.tipo === 'publicidad'
+                              m.tipo === 'movimiento'
                                 ? 'text-amber-400'
                                 : m.tipo === 'donacion'
                                   ? 'text-emerald-400'
@@ -2079,14 +1906,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 <div className="bg-[#0d1435] border border-[#1f2c61] rounded-2xl p-5 space-y-2">
                   <h4 className="font-display text-xl font-bold text-white">
-                    Comando de compilación Cloudflare Pages
+                    Dominio GoDaddy &amp; Publicación Pública
                   </h4>
                   <p className="text-xs text-slate-400">
-                    Al conectar tu repositorio en Cloudflare Pages usa estos valores:
+                    El portal está preconfigurado con el dominio{' '}
+                    <span className="text-amber-300 font-mono-num">movimientoperello.online</span>. Al publicar con Cloudflare Pages o hosting público, conecta estos registros en GoDaddy DNS:
                   </p>
                   <div className="bg-[#050817] border border-[#222f62] rounded-lg p-3 text-xs font-mono-num text-slate-200 space-y-1">
                     <div>Build command: <span className="text-amber-300">npm run build</span></div>
                     <div>Build output directory: <span className="text-emerald-300">dist</span></div>
+                    <div>Dominio principal: <span className="text-[#00d1ff]">movimientoperello.online</span></div>
                   </div>
                 </div>
               </div>
@@ -2133,8 +1962,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </button>
           )}
 
-          <span className="text-xs text-slate-500 font-medium">
-            Fundación FUCDECPASA · CMS Administrativo
+          <span className="text-xs text-slate-400 font-medium">
+            Fundación FUCDECPASA · Créditos:{' '}
+            <strong className="text-slate-200">MANAGEMENT TECH GEO</strong> ·{' '}
+            <a href="tel:+18493906535" className="font-mono-num text-[#00d1ff] hover:underline">
+              849-390-6535
+            </a>
           </span>
         </div>
       </div>
