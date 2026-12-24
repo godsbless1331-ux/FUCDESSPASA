@@ -33,22 +33,11 @@ import {
   FONT_PRESETS,
 } from './data/defaults';
 import {
-  getPublicBaseUrl,
-  loadAnalytics,
-  loadCmsSnapshot,
-  pushMessageToSupabase,
-  recordVisitOnce,
-  saveAnalytics,
-  saveCmsSnapshot,
+  loadCmsFromSupabase,
+  subscribeToCmsChanges,
+  syncCmsToSupabase,
 } from './utils/storage';
-
-const AUTH_SESSION_KEY = 'fucdec_admin_auth_v2';
-
-type RouteState =
-  | { view: 'home' }
-  | { view: 'news-archive' }
-  | { view: 'news-article'; slug: string };
-
+ 
 function parseRouteFromPath(pathname: string): RouteState {
   if (pathname === '/noticias' || pathname === '/noticias/') {
     return { view: 'news-archive' };
