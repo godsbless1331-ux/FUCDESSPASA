@@ -279,19 +279,38 @@ export default function App() {
       return next;
     });
   }, [route]);
+useEffect(() => {
+    let active = true;
 
+    void loadCmsFromSupabase().then((remote) => {
+      if (!active || !remote) return;
+      saveCmsSnapshot(remote);
+      setSnapshot(remote);
+    });
+
+    const unsubscribe = subscribeToCmsChanges((remote) => {
+      if (!active) return;
+      setSnapshot(remote);
+    });
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, []);
   const handleUpdateSnapshot = useCallback(
-    (next: CmsSnapshot, toastMsg?: string) => {
-      setSnapshot(next);
-      const res = saveCmsSnapshot(next);
-      if (!res.ok) {
-        notify(res.error || 'No se pudo guardar localmente.', 'error');
-      } else if (toastMsg) {
-        notify(toastMsg, 'ok');
-      }
-    },
-    [notify]
-  );
+  (next: CmsSnapshot, toastMsg?: string) => {
+    setSnapshot(next);
+    const res = saveCmsSnapshot(next);
+    if (!res.ok) {
+      notify(res.error || 'No se pudo guardar localmente.', 'error');
+    } else if (toastMsg) {
+      notify(toastMsg, 'ok');
+    }
+    void syncCmsToSupabase(next);
+  },
+  [notify]
+);
 
   const trackWhatsappClick = useCallback(() => {
     setAnalytics((prev) => {
