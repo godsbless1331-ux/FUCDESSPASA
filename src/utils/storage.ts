@@ -16,8 +16,7 @@ const SESSION_VISIT_KEY = 'fucdec_session_counted';
 
 // User's Supabase project from original configuration
 const SUPABASE_URL = 'https://fnnfagrdcdfdfzgxbgvn.supabase.co';
-const SUPABASE_ANON_KEY =https://fnnfagrdcdfdfzgxbgvn.supabase.co
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZpY21sZW52dHdpcmRpbWllbnVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1NDcyNzMsImV4cCI6MjEwODEyMzI3M30.zLV1b_pV4z9TJSU4wyQq0Nuc4NOigCs44MOoPmiBe9A';
+const SUPABASE_ANON_KEY = 'PEGA_AQUI_TU_ANON_KEY_DE_FNNFAGRDCDFDFZGXBGVN';
 
 let supabaseInstance: SupabaseClient | null = null;
 
