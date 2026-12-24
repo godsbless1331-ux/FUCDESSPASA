@@ -315,3 +315,69 @@ export async function syncCmsToSupabase(snapshot: CmsSnapshot): Promise<{
     };
   }
 }
+export function normalizeRemoteCmsSnapshot(raw: unknown): CmsSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const parsed = raw as Partial<CmsSnapshot>;
+  const base = loadCmsSnapshot();
+  return {
+    ...base,
+    ...parsed,
+    config: {
+      ...base.config,
+      ...(parsed.config || {}),
+    },
+    gallery: Array.isArray(parsed.gallery) ? parsed.gallery : base.gallery,
+    videos: Array.isArray(parsed.videos) ? parsed.videos : base.videos,
+    news: Array.isArray(parsed.news) ? parsed.news : base.news,
+    messages: Array.isArray(parsed.messages) ? parsed.messages : base.messages,
+  };
+}
+
+export async function loadCmsFromSupabase(): Promise<CmsSnapshot | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  try {
+    const { data, error } = await client
+      .from('cms_state')
+      .select('payload')
+      .eq('id', 'fucdecpasa_main')
+      .maybeSingle();
+
+    if (error || !data?.payload) return null;
+    return normalizeRemoteCmsSnapshot(data.payload);
+  } catch {
+    return null;
+  }
+}
+
+export function subscribeToCmsChanges(
+  onRemoteUpdate: (snapshot: CmsSnapshot) => void
+): (() => void) | null {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  const channel = client
+    .channel('cms_state_changes')
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'cms_state',
+        filter: 'id=eq.fucdecpasa_main',
+      },
+      (payload) => {
+        const nextRow = payload.new as { payload?: unknown } | null;
+        const normalized = normalizeRemoteCmsSnapshot(nextRow?.payload);
+        if (normalized) {
+          saveCmsSnapshot(normalized);
+          onRemoteUpdate(normalized);
+        }
+      }
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
+}
